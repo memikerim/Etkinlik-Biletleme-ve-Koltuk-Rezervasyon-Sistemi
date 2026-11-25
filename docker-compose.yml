@@ -1,0 +1,86 @@
+version: '3.8'
+
+services:
+  # 1. PostgreSQL Veritabanı
+  postgres:
+    image: postgres:16-alpine
+    container_name: ticketing_postgres
+    restart: always
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: supersecretpassword
+      POSTGRES_DB: ticketing_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - ticketing_network
+
+  # 2. Redis Cache & Dağıtık Kilit (Distributed Lock)
+  redis:
+    image: redis:7-alpine
+    container_name: ticketing_redis
+    restart: always
+    command: redis-server --appendonly yes
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - ticketing_network
+
+  # 3. pgAdmin (PostgreSQL Görsel Yönetim Paneli)
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    container_name: ticketing_pgadmin
+    restart: always
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@ticketing.com
+      PGADMIN_DEFAULT_PASSWORD: admin
+    ports:
+      - "5050:80"
+    volumes:
+      - pgadmin_data:/var/lib/pgadmin
+    depends_on:
+      - postgres
+    networks:
+      - ticketing_network
+
+  # 4. Redis Insight (Redis Anahtar & Kilit İzleme Paneli)
+  redis-insight:
+    image: redis/redisinsight:latest
+    container_name: ticketing_redisinsight
+    restart: always
+    ports:
+      - "5540:5540"
+    volumes:
+      - redisinsight_data:/data
+    depends_on:
+      - redis
+    networks:
+      - ticketing_network
+
+  # 5. Mailpit (Yerel SMTP ve E-posta Test Arayüzü)
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: ticketing_mailpit
+    restart: always
+    ports:
+      - "1025:1025" # SMTP Portu
+      - "8025:8025" # Web Arayüzü
+    volumes:
+      - mailpit_data:/data
+    networks:
+      - ticketing_network
+
+volumes:
+  postgres_data:
+  redis_data:
+  pgadmin_data:
+  redisinsight_data:
+  mailpit_data:
+
+networks:
+  ticketing_network:
+    driver: bridge
