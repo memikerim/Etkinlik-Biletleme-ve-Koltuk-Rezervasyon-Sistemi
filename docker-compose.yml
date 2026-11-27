@@ -1,7 +1,7 @@
-﻿
+
 
 services:
-  # 1. PostgreSQL VeritabanÄ±
+  # 1. PostgreSQL Veritabanı
   postgres:
     image: postgres:16-alpine
     container_name: ticketing_postgres
@@ -17,7 +17,7 @@ services:
     networks:
       - ticketing_network
 
-  # 2. Redis Cache & DaÄŸÄ±tÄ±k Kilit (Distributed Lock)
+  # 2. Redis Cache & Dağıtık Kilit (Distributed Lock)
   redis:
     image: redis:7-alpine
     container_name: ticketing_redis
@@ -30,7 +30,7 @@ services:
     networks:
       - ticketing_network
 
-  # 3. pgAdmin (PostgreSQL GÃ¶rsel YÃ¶netim Paneli)
+  # 3. pgAdmin (PostgreSQL Görsel Yönetim Paneli)
   pgadmin:
     image: dpage/pgadmin4:latest
     container_name: ticketing_pgadmin
@@ -47,7 +47,7 @@ services:
     networks:
       - ticketing_network
 
-  # 4. Redis Insight (Redis Anahtar & Kilit Ä°zleme Paneli)
+  # 4. Redis Insight (Redis Anahtar & Kilit İzleme Paneli)
   redis-insight:
     image: redis/redisinsight:latest
     container_name: ticketing_redisinsight
@@ -61,14 +61,14 @@ services:
     networks:
       - ticketing_network
 
-  # 5. Mailpit (Yerel SMTP ve E-posta Test ArayÃ¼zÃ¼)
+  # 5. Mailpit (Yerel SMTP ve E-posta Test Arayüzü)
   mailpit:
     image: axllent/mailpit:latest
     container_name: ticketing_mailpit
     restart: always
     ports:
       - "1025:1025" # SMTP Portu
-      - "8025:8025" # Web ArayÃ¼zÃ¼
+      - "8025:8025" # Web Arayüzü
     volumes:
       - mailpit_data:/data
     networks:

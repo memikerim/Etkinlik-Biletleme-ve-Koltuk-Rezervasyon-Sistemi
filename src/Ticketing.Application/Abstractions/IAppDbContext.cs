@@ -1,0 +1,20 @@
+﻿using Microsoft.EntityFrameworkCore;
+using Ticketing.Domain.Entities;
+
+namespace Ticketing.Application.Abstractions;
+
+public interface IAppDbContext
+{
+    DbSet<User> Users { get; }
+    DbSet<Venue> Venues { get; }
+    DbSet<Hall> Halls { get; }
+    DbSet<Seat> Seats { get; }
+    DbSet<Event> Events { get; }
+    DbSet<EventSession> EventSessions { get; }
+    DbSet<Reservation> Reservations { get; }
+    DbSet<ReservationItem> ReservationItems { get; }
+    DbSet<Payment> Payments { get; }
+    DbSet<Ticket> Tickets { get; }
+
+    Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
+}
