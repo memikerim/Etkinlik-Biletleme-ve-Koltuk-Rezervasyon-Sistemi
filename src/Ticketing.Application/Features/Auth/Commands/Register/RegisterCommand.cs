@@ -68,10 +68,23 @@ public sealed class RegisterCommandHandler : IRequestHandler<RegisterCommand, Re
             Role = UserRole.Customer
         };
 
+        var refreshToken = new Domain.Entities.RefreshToken
+        {
+            User = user,
+            Token = _jwtProvider.GenerateRefreshToken(),
+            ExpiresAt = DateTime.UtcNow.AddDays(7)
+        };
+
         _context.Users.Add(user);
+        _context.RefreshTokens.Add(refreshToken);
         await _context.SaveChangesAsync(cancellationToken);
 
-        var token = _jwtProvider.GenerateToken(user);
-        return Result.Success(new AuthResponse(token, user.Email, user.Role.ToString()));
+        var accessToken = _jwtProvider.GenerateToken(user);
+        return Result.Success(new AuthResponse(
+            accessToken,
+            refreshToken.Token,
+            refreshToken.ExpiresAt,
+            user.Email,
+            user.Role.ToString()));
     }
 }

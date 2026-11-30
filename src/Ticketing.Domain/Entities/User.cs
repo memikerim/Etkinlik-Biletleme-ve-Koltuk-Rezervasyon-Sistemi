@@ -14,4 +14,5 @@ public class User : BaseEntity
     public ICollection<Reservation> Reservations { get; set; } = new List<Reservation>();
     public ICollection<Payment> Payments { get; set; } = new List<Payment>();
     public ICollection<Ticket> Tickets { get; set; } = new List<Ticket>();
+    public ICollection<RefreshToken> RefreshTokens { get; set; } = new List<RefreshToken>();
 }
