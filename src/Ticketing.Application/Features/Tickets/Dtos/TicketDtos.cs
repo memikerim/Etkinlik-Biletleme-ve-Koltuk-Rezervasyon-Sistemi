@@ -12,3 +12,10 @@ public record MyTicketDto(
     decimal FinalPrice,
     string Status,
     DateTime IssuedAt);
+
+public record ValidateTicketResponse(
+    string Message,
+    string TicketCode,
+    string EventTitle,
+    string Seat,
+    string Status);

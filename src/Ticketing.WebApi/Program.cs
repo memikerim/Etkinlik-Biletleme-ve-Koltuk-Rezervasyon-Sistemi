@@ -73,6 +73,7 @@ builder.Services
         };
     });
 
+Ticketing.Application.DependencyInjection.AddApplication(builder.Services);
 builder.Services.AddAuthorization();
 builder.Services.AddHostedService<Ticketing.Infrastructure.BackgroundServices.ReservationExpirationWorker>();
 
@@ -95,4 +96,5 @@ app.UseAuthorization();
 app.MapControllers();
 
 app.Run();
+
 
