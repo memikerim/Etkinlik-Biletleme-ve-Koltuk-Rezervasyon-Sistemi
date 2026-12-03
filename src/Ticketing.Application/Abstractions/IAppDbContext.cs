@@ -16,6 +16,7 @@ public interface IAppDbContext
     DbSet<Payment> Payments { get; }
     DbSet<Ticket> Tickets { get; }
     DbSet<RefreshToken> RefreshTokens { get; }
+    DbSet<PasswordResetToken> PasswordResetTokens { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

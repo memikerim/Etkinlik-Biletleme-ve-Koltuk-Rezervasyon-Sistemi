@@ -15,4 +15,5 @@ public class User : BaseEntity
     public ICollection<Payment> Payments { get; set; } = new List<Payment>();
     public ICollection<Ticket> Tickets { get; set; } = new List<Ticket>();
     public ICollection<RefreshToken> RefreshTokens { get; set; } = new List<RefreshToken>();
+    public ICollection<PasswordResetToken> PasswordResetTokens { get; set; } = new List<PasswordResetToken>();
 }

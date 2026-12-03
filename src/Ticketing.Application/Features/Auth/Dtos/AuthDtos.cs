@@ -6,6 +6,8 @@ public record RefreshTokenRequest(string RefreshToken);
 public record RevokeTokenRequest(string RefreshToken);
 public record LogoutRequest(string? RefreshToken = null);
 public record ChangePasswordRequest(string CurrentPassword, string NewPassword);
+public record ForgotPasswordRequest(string Email);
+public record ResetPasswordRequest(string Email, string Token, string NewPassword);
 
 public record AuthResponse(
     string AccessToken,
@@ -21,3 +23,8 @@ public record UserProfileDto(
     string LastName,
     string Role,
     DateTime CreatedAt);
+
+public record ForgotPasswordResponse(
+    string Message,
+    string? DevResetToken,
+    DateTime? ExpiresAt);

@@ -2,10 +2,12 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Ticketing.Application.Features.Auth.Commands.ChangePassword;
+using Ticketing.Application.Features.Auth.Commands.ForgotPassword;
 using Ticketing.Application.Features.Auth.Commands.Login;
 using Ticketing.Application.Features.Auth.Commands.Logout;
 using Ticketing.Application.Features.Auth.Commands.RefreshToken;
 using Ticketing.Application.Features.Auth.Commands.Register;
+using Ticketing.Application.Features.Auth.Commands.ResetPassword;
 using Ticketing.Application.Features.Auth.Commands.RevokeToken;
 using Ticketing.Application.Features.Auth.Dtos;
 using Ticketing.Application.Features.Auth.Queries.GetCurrentUser;
@@ -104,6 +106,25 @@ public class AuthController : BaseApiController
             return Unauthorized();
 
         var command = new ChangePasswordCommand(userId.Value, request.CurrentPassword, request.NewPassword);
+        var result = await _sender.Send(command, cancellationToken);
+        return result.IsSuccess ? NoContent() : HandleFailure(result);
+    }
+
+    [HttpPost("forgot-password")]
+    public async Task<ActionResult<ForgotPasswordResponse>> ForgotPassword(
+        [FromBody] ForgotPasswordRequest request,
+        CancellationToken cancellationToken)
+    {
+        var result = await _sender.Send(new ForgotPasswordCommand(request.Email), cancellationToken);
+        return result.IsSuccess ? Ok(result.Value) : HandleFailure(result);
+    }
+
+    [HttpPost("reset-password")]
+    public async Task<IActionResult> ResetPassword(
+        [FromBody] ResetPasswordRequest request,
+        CancellationToken cancellationToken)
+    {
+        var command = new ResetPasswordCommand(request.Email, request.Token, request.NewPassword);
         var result = await _sender.Send(command, cancellationToken);
         return result.IsSuccess ? NoContent() : HandleFailure(result);
     }

@@ -2,6 +2,8 @@
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
+using Ticketing.Application.Common.Security;
+using Ticketing.Domain.Enums;
 using Ticketing.Infrastructure;
 using Ticketing.Infrastructure.Security;
 using Ticketing.Persistence;
@@ -15,10 +17,10 @@ builder.Services.AddEndpointsApiExplorer();
 
 builder.Services.AddSwaggerGen(c =>
 {
-    c.SwaggerDoc("v1", new OpenApiInfo 
-    { 
-        Title = "Biletleme Sistemi API", 
-        Version = "v1" 
+    c.SwaggerDoc("v1", new OpenApiInfo
+    {
+        Title = "Biletleme Sistemi API",
+        Version = "v1"
     });
 
     c.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
@@ -74,7 +76,16 @@ builder.Services
     });
 
 Ticketing.Application.DependencyInjection.AddApplication(builder.Services);
-builder.Services.AddAuthorization();
+
+builder.Services.AddAuthorization(options =>
+{
+    options.AddPolicy(Policies.AdminOnly, policy =>
+        policy.RequireRole(nameof(UserRole.Admin)));
+
+    options.AddPolicy(Policies.OrganizerOnly, policy =>
+        policy.RequireRole(nameof(UserRole.Organizer), nameof(UserRole.Admin)));
+});
+
 builder.Services.AddHostedService<Ticketing.Infrastructure.BackgroundServices.ReservationExpirationWorker>();
 
 var app = builder.Build();
@@ -96,5 +107,3 @@ app.UseAuthorization();
 app.MapControllers();
 
 app.Run();
-
-

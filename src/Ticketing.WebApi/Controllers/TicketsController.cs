@@ -1,6 +1,7 @@
 ﻿using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Ticketing.Application.Common.Security;
 using Ticketing.Application.Features.Tickets.Commands.ValidateTicket;
 using Ticketing.Application.Features.Tickets.Dtos;
 using Ticketing.Application.Features.Tickets.Queries.GetMyTickets;
@@ -30,7 +31,7 @@ public class TicketsController : BaseApiController
     }
 
     [HttpPost("validate/{ticketCode}")]
-    [Authorize(Roles = "Admin")]
+    [Authorize(Policy = Policies.AdminOnly)]
     public async Task<ActionResult<ValidateTicketResponse>> ValidateTicket(
         string ticketCode,
         CancellationToken cancellationToken)
@@ -39,4 +40,3 @@ public class TicketsController : BaseApiController
         return result.IsSuccess ? Ok(result.Value) : HandleFailure(result);
     }
 }
-
