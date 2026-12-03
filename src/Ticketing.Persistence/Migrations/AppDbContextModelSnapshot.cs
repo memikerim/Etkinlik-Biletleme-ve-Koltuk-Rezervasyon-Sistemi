@@ -418,6 +418,10 @@ namespace Ticketing.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("hall_id");
 
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
                     b.Property<string>("RowNumber")
                         .IsRequired()
                         .HasMaxLength(10)

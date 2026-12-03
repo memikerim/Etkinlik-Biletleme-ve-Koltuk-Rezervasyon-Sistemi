@@ -57,7 +57,7 @@ public sealed class GetSessionSeatMapQueryHandler
             seat.SeatNumber,
             seat.Category.ToString(),
             CalculateSeatPrice(session.BasePrice, seat.Category),
-            IsAvailable: !occupiedSeatIds.Contains(seat.Id))).ToList();
+            IsAvailable: seat.IsActive && !occupiedSeatIds.Contains(seat.Id))).ToList();
 
         return Result.Success(new SessionSeatMapResponse(
             session.Id,
@@ -74,3 +74,4 @@ public sealed class GetSessionSeatMapQueryHandler
         _ => basePrice
     };
 }
+

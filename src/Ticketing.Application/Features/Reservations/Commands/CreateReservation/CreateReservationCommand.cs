@@ -71,6 +71,10 @@ public sealed class CreateReservationCommandHandler
             return Result.Failure<ReservationResponse>(
                 Error.Validation("Seat.InvalidHall", "Seçilen koltuklardan biri veya birkaçı bu salona ait değil."));
 
+        if (seats.Any(s => !s.IsActive))
+            return Result.Failure<ReservationResponse>(
+                Error.Validation("Seat.Inactive", "Seçilen koltuklardan biri veya birkaçı şu an satışa kapalı (pasif)."));
+
         var acquiredLocks = new List<(string Key, string Token)>();
         try
         {
@@ -160,3 +164,4 @@ public sealed class CreateReservationCommandHandler
         _ => basePrice
     };
 }
+
