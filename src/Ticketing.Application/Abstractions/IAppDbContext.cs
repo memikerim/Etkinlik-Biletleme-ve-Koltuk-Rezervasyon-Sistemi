@@ -19,7 +19,10 @@ public interface IAppDbContext
     DbSet<RefreshToken> RefreshTokens { get; }
     DbSet<PasswordResetToken> PasswordResetTokens { get; }
     DbSet<OutboxMessage> OutboxMessages { get; }
+    DbSet<Review> Reviews { get; }
+    DbSet<Favorite> Favorites { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }
+
 
