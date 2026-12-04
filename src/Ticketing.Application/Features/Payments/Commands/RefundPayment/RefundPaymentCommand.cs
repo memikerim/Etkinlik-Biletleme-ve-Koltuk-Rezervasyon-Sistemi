@@ -72,6 +72,16 @@ public sealed class RefundPaymentCommandHandler
         foreach (var ticket in payment.Tickets)
             ticket.Status = TicketStatus.Refunded;
 
+        _context.OutboxMessages.Add(Ticketing.Domain.Entities.OutboxMessage.Create("PaymentRefunded", new
+        {
+            PaymentId = payment.Id,
+            ReservationId = payment.ReservationId,
+            UserId = payment.UserId,
+            Amount = payment.Amount,
+            Currency = payment.Currency,
+            RefundedAt = payment.RefundedAt
+        }));
+
         await _context.SaveChangesAsync(cancellationToken);
         return Result.Success(MapToDto(payment));
     }
@@ -106,3 +116,4 @@ public sealed class RefundPaymentCommandHandler
             tickets);
     }
 }
+

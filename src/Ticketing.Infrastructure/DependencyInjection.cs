@@ -1,4 +1,5 @@
-﻿using Ticketing.Infrastructure.Payments;
+﻿using Ticketing.Infrastructure.BackgroundJobs;
+using Ticketing.Infrastructure.Payments;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using StackExchange.Redis;
@@ -25,7 +26,13 @@ public static class DependencyInjection
         services.AddScoped<IPaymentService, FailedPaymentProvider>();
         services.AddScoped<IPaymentProviderFactory, PaymentProviderFactory>();
 
+        services.AddScoped<IOutboxProcessor, OutboxProcessorJob>();
+        services.AddScoped<IReservationExpirationJob, ReservationExpirationJob>();
+        services.AddScoped<IUpcomingEventReminderJob, UpcomingEventReminderJob>();
+        services.AddScoped<IDailySalesSummaryJob, DailySalesSummaryJob>();
+
         return services;
     }
 }
+
 

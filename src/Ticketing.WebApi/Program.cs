@@ -1,7 +1,10 @@
 ﻿using System.Text;
+using Hangfire;
+using Hangfire.PostgreSql;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
+using Ticketing.Application.Abstractions;
 using Ticketing.Application.Common.Security;
 using Ticketing.Domain.Enums;
 using Ticketing.Infrastructure;
@@ -50,11 +53,19 @@ builder.Services.AddSwaggerGen(c =>
 
 builder.Services.AddProblemDetails();
 
-builder.Services.AddPersistence(
-    builder.Configuration.GetConnectionString("DefaultConnection")
-    ?? throw new InvalidOperationException("DefaultConnection bağlantı dizesi bulunamadı."));
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
+    ?? throw new InvalidOperationException("DefaultConnection bağlantı dizesi bulunamadı.");
 
+builder.Services.AddPersistence(connectionString);
 builder.Services.AddInfrastructure(builder.Configuration);
+
+builder.Services.AddHangfire(config => config
+    .SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
+    .UseSimpleAssemblyNameTypeSerializer()
+    .UseRecommendedSerializerSettings()
+    .UsePostgreSqlStorage(options => options.UseNpgsqlConnection(connectionString)));
+
+builder.Services.AddHangfireServer();
 
 var jwtSettings = builder.Configuration.GetSection(JwtSettings.SectionName).Get<JwtSettings>()
     ?? throw new InvalidOperationException("JwtSettings yapılandırması bulunamadı.");
@@ -86,8 +97,6 @@ builder.Services.AddAuthorization(options =>
         policy.RequireRole(nameof(UserRole.Organizer), nameof(UserRole.Admin)));
 });
 
-builder.Services.AddHostedService<Ticketing.Infrastructure.BackgroundServices.ReservationExpirationWorker>();
-
 var app = builder.Build();
 
 app.UseMiddleware<ExceptionHandlingMiddleware>();
@@ -100,10 +109,32 @@ if (app.Environment.IsDevelopment())
     {
         c.SwaggerEndpoint("./v1/swagger.json", "Biletleme Sistemi API v1");
     });
+    app.UseHangfireDashboard("/hangfire");
 }
 
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
+
+var recurringJobs = app.Services.GetRequiredService<IRecurringJobManager>();
+recurringJobs.AddOrUpdate<IOutboxProcessor>(
+    "process-outbox-messages",
+    job => job.ProcessPendingMessagesAsync(CancellationToken.None),
+    Cron.Minutely);
+
+recurringJobs.AddOrUpdate<IReservationExpirationJob>(
+    "expire-pending-reservations",
+    job => job.ExpirePendingReservationsAsync(CancellationToken.None),
+    Cron.Minutely);
+
+recurringJobs.AddOrUpdate<IUpcomingEventReminderJob>(
+    "upcoming-event-reminders",
+    job => job.SendUpcomingRemindersAsync(CancellationToken.None),
+    Cron.Hourly);
+
+recurringJobs.AddOrUpdate<IDailySalesSummaryJob>(
+    "daily-sales-summary",
+    job => job.GenerateDailySummaryAsync(CancellationToken.None),
+    Cron.Daily);
 
 app.Run();

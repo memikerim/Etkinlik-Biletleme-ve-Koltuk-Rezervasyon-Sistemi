@@ -46,7 +46,15 @@ public sealed class CancelEventCommandHandler : IRequestHandler<CancelEventComma
                 reservation.Status = ReservationStatus.Cancelled;
         }
 
+        _context.OutboxMessages.Add(Ticketing.Domain.Entities.OutboxMessage.Create("EventCancelled", new
+        {
+            EventId = ev.Id,
+            Title = ev.Title,
+            CancelledSessionCount = ev.EventSessions.Count(s => s.Status == SessionStatus.Cancelled)
+        }));
+
         await _context.SaveChangesAsync(cancellationToken);
         return Result.Success();
     }
 }
+

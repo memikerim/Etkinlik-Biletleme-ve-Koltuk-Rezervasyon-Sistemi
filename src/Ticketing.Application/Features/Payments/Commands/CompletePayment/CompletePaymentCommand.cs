@@ -109,6 +109,16 @@ public sealed class CompletePaymentCommandHandler
             });
         }
 
+        _context.OutboxMessages.Add(Ticketing.Domain.Entities.OutboxMessage.Create("PaymentSucceeded", new
+        {
+            PaymentId = payment.Id,
+            ReservationId = reservation.Id,
+            UserId = payment.UserId,
+            Amount = payment.Amount,
+            Currency = payment.Currency,
+            TicketCount = reservation.Items.Count
+        }));
+
         await _context.SaveChangesAsync(cancellationToken);
         return Result.Success(MapToDto(payment));
     }
@@ -143,4 +153,5 @@ public sealed class CompletePaymentCommandHandler
             tickets);
     }
 }
+
 
