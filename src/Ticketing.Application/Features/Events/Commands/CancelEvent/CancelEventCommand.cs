@@ -11,10 +11,12 @@ public sealed record CancelEventCommand(Guid EventId, Guid UserId, bool IsAdmin)
 public sealed class CancelEventCommandHandler : IRequestHandler<CancelEventCommand, Result>
 {
     private readonly IAppDbContext _context;
+    private readonly ISeatRealtimeNotifier _realtimeNotifier;
 
-    public CancelEventCommandHandler(IAppDbContext context)
+    public CancelEventCommandHandler(IAppDbContext context, ISeatRealtimeNotifier realtimeNotifier)
     {
         _context = context;
+        _realtimeNotifier = realtimeNotifier;
     }
 
     public async Task<Result> Handle(CancelEventCommand request, CancellationToken cancellationToken)
@@ -54,7 +56,17 @@ public sealed class CancelEventCommandHandler : IRequestHandler<CancelEventComma
         }));
 
         await _context.SaveChangesAsync(cancellationToken);
+
+        var cancelledSessionIds = ev.EventSessions
+            .Where(s => s.Status == SessionStatus.Cancelled)
+            .Select(s => s.Id)
+            .ToList();
+
+        if (cancelledSessionIds.Count > 0)
+            await _realtimeNotifier.NotifyEventCancelledAsync(ev.Id, cancelledSessionIds, cancellationToken);
+
         return Result.Success();
     }
 }
+
 

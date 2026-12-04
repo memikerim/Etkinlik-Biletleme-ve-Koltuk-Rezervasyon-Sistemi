@@ -18,13 +18,15 @@ public sealed class FailPaymentCommandHandler
 {
     private readonly IAppDbContext _context;
     private readonly IPaymentProviderFactory _providerFactory;
+    private readonly ISeatRealtimeNotifier _realtimeNotifier;
 
     public FailPaymentCommandHandler(
         IAppDbContext context,
-        IPaymentProviderFactory providerFactory)
+        IPaymentProviderFactory providerFactory, ISeatRealtimeNotifier realtimeNotifier)
     {
         _context = context;
         _providerFactory = providerFactory;
+        _realtimeNotifier = realtimeNotifier;
     }
 
     public async Task<Result<PaymentDetailDto>> Handle(
@@ -32,7 +34,7 @@ public sealed class FailPaymentCommandHandler
         CancellationToken cancellationToken)
     {
         var payment = await _context.Payments
-            .Include(p => p.Reservation)
+            .Include(p => p.Reservation).ThenInclude(r => r.Items)
             .SingleOrDefaultAsync(p => p.Id == request.PaymentId, cancellationToken);
 
         if (payment is null)
@@ -66,9 +68,14 @@ public sealed class FailPaymentCommandHandler
 
         await _context.SaveChangesAsync(cancellationToken);
 
+        var releasedSeatIds = payment.Reservation.Items.Select(i => i.SeatId).ToList();
+        if (releasedSeatIds.Count > 0)
+            await _realtimeNotifier.NotifySeatsReleasedAsync(payment.Reservation.SessionId, releasedSeatIds, "PaymentFailed", cancellationToken);
+
         return Result.Success(new PaymentDetailDto(
             payment.Id, payment.ReservationId, payment.Amount, payment.Currency,
             payment.ProviderName, payment.ProviderReference, payment.Status.ToString(),
             payment.PaidAt, payment.RefundedAt, payment.FailureReason, new List<IssuedTicketDto>()));
     }
 }
+

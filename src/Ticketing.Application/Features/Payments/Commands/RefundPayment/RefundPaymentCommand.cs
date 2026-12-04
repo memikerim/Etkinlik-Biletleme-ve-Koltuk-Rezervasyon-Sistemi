@@ -17,13 +17,15 @@ public sealed class RefundPaymentCommandHandler
 {
     private readonly IAppDbContext _context;
     private readonly IPaymentProviderFactory _providerFactory;
+    private readonly ISeatRealtimeNotifier _realtimeNotifier;
 
     public RefundPaymentCommandHandler(
         IAppDbContext context,
-        IPaymentProviderFactory providerFactory)
+        IPaymentProviderFactory providerFactory, ISeatRealtimeNotifier realtimeNotifier)
     {
         _context = context;
         _providerFactory = providerFactory;
+        _realtimeNotifier = realtimeNotifier;
     }
 
     public async Task<Result<PaymentDetailDto>> Handle(
@@ -83,6 +85,11 @@ public sealed class RefundPaymentCommandHandler
         }));
 
         await _context.SaveChangesAsync(cancellationToken);
+
+        var refundedSeatIds = payment.Tickets.Select(t => t.SeatId).ToList();
+        if (refundedSeatIds.Count > 0)
+            await _realtimeNotifier.NotifySeatsReleasedAsync(payment.Reservation.SessionId, refundedSeatIds, "PaymentRefunded", cancellationToken);
+
         return Result.Success(MapToDto(payment));
     }
 
@@ -116,4 +123,5 @@ public sealed class RefundPaymentCommandHandler
             tickets);
     }
 }
+
 

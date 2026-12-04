@@ -10,11 +10,16 @@ namespace Ticketing.Infrastructure.BackgroundJobs;
 public sealed class ReservationExpirationJob : IReservationExpirationJob
 {
     private readonly IAppDbContext _context;
+    private readonly ISeatRealtimeNotifier _realtimeNotifier;
     private readonly ILogger<ReservationExpirationJob> _logger;
 
-    public ReservationExpirationJob(IAppDbContext context, ILogger<ReservationExpirationJob> logger)
+    public ReservationExpirationJob(
+        IAppDbContext context,
+        ISeatRealtimeNotifier realtimeNotifier,
+        ILogger<ReservationExpirationJob> logger)
     {
         _context = context;
+        _realtimeNotifier = realtimeNotifier;
         _logger = logger;
     }
 
@@ -23,6 +28,7 @@ public sealed class ReservationExpirationJob : IReservationExpirationJob
     {
         var now = DateTime.UtcNow;
         var expired = await _context.Reservations
+            .Include(r => r.Items)
             .Where(r => r.Status == ReservationStatus.Pending && r.ExpiresAt <= now)
             .ToListAsync(cancellationToken);
 
@@ -42,6 +48,20 @@ public sealed class ReservationExpirationJob : IReservationExpirationJob
         }
 
         await _context.SaveChangesAsync(cancellationToken);
-        _logger.LogInformation("{Count} adet süresi dolan rezervasyon Expired yapıldı ve Outbox kaydı oluşturuldu.", expired.Count);
+
+        foreach (var reservation in expired)
+        {
+            var seatIds = reservation.Items.Select(i => i.SeatId).ToList();
+            if (seatIds.Count > 0)
+            {
+                await _realtimeNotifier.NotifyReservationExpiredAsync(
+                    reservation.SessionId,
+                    reservation.Id,
+                    seatIds,
+                    cancellationToken);
+            }
+        }
+
+        _logger.LogInformation("{Count} adet süresi dolan rezervasyon Expired yapıldı ve SignalR/Outbox bildirimi gönderildi.", expired.Count);
     }
 }

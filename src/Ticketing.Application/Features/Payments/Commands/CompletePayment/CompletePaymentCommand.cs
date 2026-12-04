@@ -18,13 +18,15 @@ public sealed class CompletePaymentCommandHandler
 {
     private readonly IAppDbContext _context;
     private readonly IPaymentProviderFactory _providerFactory;
+    private readonly ISeatRealtimeNotifier _realtimeNotifier;
 
     public CompletePaymentCommandHandler(
         IAppDbContext context,
-        IPaymentProviderFactory providerFactory)
+        IPaymentProviderFactory providerFactory, ISeatRealtimeNotifier realtimeNotifier)
     {
         _context = context;
         _providerFactory = providerFactory;
+        _realtimeNotifier = realtimeNotifier;
     }
 
     public async Task<Result<PaymentDetailDto>> Handle(
@@ -65,6 +67,10 @@ public sealed class CompletePaymentCommandHandler
             payment.FailureReason = "Rezervasyon süresi dolduğu veya iptal edildiği için ödeme onaylanamadı.";
             await _context.SaveChangesAsync(cancellationToken);
 
+            var expiredSeatIds = reservation.Items.Select(i => i.SeatId).ToList();
+            if (expiredSeatIds.Count > 0)
+                await _realtimeNotifier.NotifyReservationExpiredAsync(reservation.SessionId, reservation.Id, expiredSeatIds, cancellationToken);
+
             return Result.Failure<PaymentDetailDto>(
                 Error.Conflict("Reservation.Expired", payment.FailureReason));
         }
@@ -78,6 +84,10 @@ public sealed class CompletePaymentCommandHandler
             payment.FailureReason = verifyResult.ErrorMessage ?? "Ödeme sağlayıcı doğrulaması başarısız.";
             reservation.Status = ReservationStatus.Cancelled;
             await _context.SaveChangesAsync(cancellationToken);
+
+            var failedSeatIds = reservation.Items.Select(i => i.SeatId).ToList();
+            if (failedSeatIds.Count > 0)
+                await _realtimeNotifier.NotifySeatsReleasedAsync(reservation.SessionId, failedSeatIds, "PaymentFailed", cancellationToken);
 
             return Result.Failure<PaymentDetailDto>(
                 Error.Validation("Payment.VerificationFailed", payment.FailureReason));
@@ -120,6 +130,11 @@ public sealed class CompletePaymentCommandHandler
         }));
 
         await _context.SaveChangesAsync(cancellationToken);
+
+        var soldSeatIds = reservation.Items.Select(i => i.SeatId).ToList();
+        if (soldSeatIds.Count > 0)
+            await _realtimeNotifier.NotifySeatsSoldAsync(reservation.SessionId, soldSeatIds, cancellationToken);
+
         return Result.Success(MapToDto(payment));
     }
 
@@ -153,5 +168,6 @@ public sealed class CompletePaymentCommandHandler
             tickets);
     }
 }
+
 
 

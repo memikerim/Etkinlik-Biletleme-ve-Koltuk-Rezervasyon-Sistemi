@@ -46,13 +46,15 @@ public sealed class CreateReservationCommandHandler
     private const int MaxSeatsPerUserPerSession = 6;
     private readonly IAppDbContext _context;
     private readonly IDistributedLockService _lockService;
+    private readonly ISeatRealtimeNotifier _realtimeNotifier;
 
     public CreateReservationCommandHandler(
         IAppDbContext context,
-        IDistributedLockService lockService)
+        IDistributedLockService lockService, ISeatRealtimeNotifier realtimeNotifier)
     {
         _context = context;
         _lockService = lockService;
+        _realtimeNotifier = realtimeNotifier;
     }
 
     public async Task<Result<ReservationResponse>> Handle(
@@ -222,6 +224,12 @@ public sealed class CreateReservationCommandHandler
             _context.Reservations.Add(reservation);
             await _context.SaveChangesAsync(cancellationToken);
 
+            await _realtimeNotifier.NotifySeatsLockedAsync(
+                session.Id,
+                distinctSeatIds,
+                reservation.ExpiresAt,
+                cancellationToken);
+
             var responseItems = reservation.Items.Select(item =>
             {
                 var seat = seats.First(s => s.Id == item.SeatId);
@@ -254,3 +262,4 @@ public sealed class CreateReservationCommandHandler
         }
     }
 }
+

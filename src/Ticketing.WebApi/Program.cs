@@ -1,4 +1,6 @@
-﻿using System.Text;
+﻿using Ticketing.WebApi.Hubs;
+using Ticketing.WebApi.Services;
+using System.Text;
 using Hangfire;
 using Hangfire.PostgreSql;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -16,6 +18,8 @@ using Ticketing.WebApi.Middlewares;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllers();
+builder.Services.AddSignalR();
+builder.Services.AddScoped<ISeatRealtimeNotifier, SignalRSeatRealtimeNotifier>();
 builder.Services.AddEndpointsApiExplorer();
 
 builder.Services.AddSwaggerGen(c =>
@@ -115,6 +119,7 @@ if (app.Environment.IsDevelopment())
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
+app.MapHub<SeatHub>("/hubs/seats");
 
 var recurringJobs = app.Services.GetRequiredService<IRecurringJobManager>();
 recurringJobs.AddOrUpdate<IOutboxProcessor>(
@@ -138,3 +143,4 @@ recurringJobs.AddOrUpdate<IDailySalesSummaryJob>(
     Cron.Daily);
 
 app.Run();
+
