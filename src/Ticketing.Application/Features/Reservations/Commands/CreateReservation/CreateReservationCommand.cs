@@ -222,6 +222,15 @@ public sealed class CreateReservationCommandHandler
             }
 
             _context.Reservations.Add(reservation);
+            _context.OutboxMessages.Add(OutboxMessage.Create("ReservationCreated", new
+            {
+                ReservationId = reservation.Id,
+                UserId = request.UserId,
+                SessionId = session.Id,
+                EventTitle = session.Event.Title,
+                SeatCount = seats.Count,
+                ExpiresAt = reservation.ExpiresAt
+            }));
             await _context.SaveChangesAsync(cancellationToken);
 
             await _realtimeNotifier.NotifySeatsLockedAsync(
@@ -262,4 +271,5 @@ public sealed class CreateReservationCommandHandler
         }
     }
 }
+
 

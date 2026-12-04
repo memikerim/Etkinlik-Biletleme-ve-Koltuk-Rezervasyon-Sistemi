@@ -1,4 +1,5 @@
-﻿using Ticketing.Infrastructure.Caching;
+﻿using Ticketing.Infrastructure.Email;
+using Ticketing.Infrastructure.Caching;
 using Ticketing.Infrastructure.BackgroundJobs;
 using Ticketing.Infrastructure.Payments;
 using Microsoft.Extensions.Configuration;
@@ -37,9 +38,13 @@ public static class DependencyInjection
         services.AddScoped<IReportExportJob, ReportExportJob>();
         services.AddScoped<IReportExportScheduler, ReportExportScheduler>();
 
+        services.Configure<EmailSettings>(configuration.GetSection(EmailSettings.SectionName));
+        services.AddScoped<IEmailService, SmtpEmailService>();
+
         return services;
     }
 }
+
 
 
 
