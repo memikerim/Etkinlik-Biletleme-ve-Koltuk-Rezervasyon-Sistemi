@@ -34,9 +34,13 @@ public static class DependencyInjection
 
         services.AddSingleton<ICacheService, RedisCacheService>();
 
+        services.AddScoped<IReportExportJob, ReportExportJob>();
+        services.AddScoped<IReportExportScheduler, ReportExportScheduler>();
+
         return services;
     }
 }
+
 
 
 
