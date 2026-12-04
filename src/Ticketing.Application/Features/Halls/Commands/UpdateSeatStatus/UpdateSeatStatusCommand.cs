@@ -12,10 +12,12 @@ public sealed record UpdateSeatStatusCommand(Guid HallId, Guid SeatId, bool IsAc
 public sealed class UpdateSeatStatusCommandHandler : IRequestHandler<UpdateSeatStatusCommand, Result<HallSeatDto>>
 {
     private readonly IAppDbContext _context;
+    private readonly ICacheService _cache;
 
-    public UpdateSeatStatusCommandHandler(IAppDbContext context)
+    public UpdateSeatStatusCommandHandler(IAppDbContext context, ICacheService cache)
     {
         _context = context;
+        _cache = cache;
     }
 
     public async Task<Result<HallSeatDto>> Handle(UpdateSeatStatusCommand request, CancellationToken cancellationToken)
@@ -43,6 +45,7 @@ public sealed class UpdateSeatStatusCommandHandler : IRequestHandler<UpdateSeatS
 
         seat.IsActive = request.IsActive;
         await _context.SaveChangesAsync(cancellationToken);
+        await _cache.RemoveAsync(CacheKeys.HallSeats(seat.HallId), cancellationToken);
 
         return Result.Success(new HallSeatDto(
             seat.Id,
@@ -52,3 +55,4 @@ public sealed class UpdateSeatStatusCommandHandler : IRequestHandler<UpdateSeatS
             seat.IsActive));
     }
 }
+

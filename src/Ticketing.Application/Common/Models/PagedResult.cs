@@ -1,31 +1,24 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+﻿namespace Ticketing.Application.Common.Models;
 
-namespace Ticketing.Application.Common.Models;
-
-public class PagedResult<T>
+public sealed record PagedResult<T>(
+    List<T> Items,
+    int PageNumber,
+    int PageSize,
+    int TotalCount,
+    int TotalPages,
+    bool HasPreviousPage,
+    bool HasNextPage)
 {
-    public IReadOnlyCollection<T> Items { get; }
-    public int PageNumber { get; }
-    public int PageSize { get; }
-    public int TotalCount { get; }
-    public int TotalPages => (int)Math.Ceiling(TotalCount / (double)PageSize);
-    public bool HasPreviousPage => PageNumber > 1;
-    public bool HasNextPage => PageNumber < TotalPages;
-
-    public PagedResult(IReadOnlyCollection<T> items, int count, int pageNumber, int pageSize)
+    public static PagedResult<T> Create(List<T> items, int pageNumber, int pageSize, int totalCount)
     {
-        PageNumber = pageNumber;
-        PageSize = pageSize;
-        TotalCount = count;
-        Items = items;
-    }
-
-    public static PagedResult<T> Create(IReadOnlyCollection<T> items, int count, int pageNumber, int pageSize)
-    {
-        return new PagedResult<T>(items, count, pageNumber, pageSize);
+        var totalPages = totalCount == 0 ? 0 : (int)Math.Ceiling(totalCount / (double)pageSize);
+        return new PagedResult<T>(
+            items,
+            pageNumber,
+            pageSize,
+            totalCount,
+            totalPages,
+            HasPreviousPage: pageNumber > 1,
+            HasNextPage: pageNumber < totalPages);
     }
 }

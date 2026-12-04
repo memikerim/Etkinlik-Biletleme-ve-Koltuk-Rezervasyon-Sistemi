@@ -11,10 +11,12 @@ public sealed record PublishEventCommand(Guid EventId, Guid UserId, bool IsAdmin
 public sealed class PublishEventCommandHandler : IRequestHandler<PublishEventCommand, Result>
 {
     private readonly IAppDbContext _context;
+    private readonly ICacheService _cache;
 
-    public PublishEventCommandHandler(IAppDbContext context)
+    public PublishEventCommandHandler(IAppDbContext context, ICacheService cache)
     {
         _context = context;
+        _cache = cache;
     }
 
     public async Task<Result> Handle(PublishEventCommand request, CancellationToken cancellationToken)
@@ -49,6 +51,9 @@ public sealed class PublishEventCommandHandler : IRequestHandler<PublishEventCom
             session.Status = SessionStatus.Published;
 
         await _context.SaveChangesAsync(cancellationToken);
+        await _cache.RemoveAsync(CacheKeys.EventDetail(ev.Id), cancellationToken);
+        await _cache.RemoveAsync(CacheKeys.PopularEvents(10), cancellationToken);
         return Result.Success();
     }
 }
+

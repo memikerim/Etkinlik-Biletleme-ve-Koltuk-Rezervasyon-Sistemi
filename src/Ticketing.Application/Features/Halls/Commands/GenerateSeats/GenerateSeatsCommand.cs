@@ -40,10 +40,12 @@ public sealed class GenerateSeatsCommandValidator : AbstractValidator<GenerateSe
 public sealed class GenerateSeatsCommandHandler : IRequestHandler<GenerateSeatsCommand, Result<GenerateSeatsResponse>>
 {
     private readonly IAppDbContext _context;
+    private readonly ICacheService _cache;
 
-    public GenerateSeatsCommandHandler(IAppDbContext context)
+    public GenerateSeatsCommandHandler(IAppDbContext context, ICacheService cache)
     {
         _context = context;
+        _cache = cache;
     }
 
     public async Task<Result<GenerateSeatsResponse>> Handle(GenerateSeatsCommand request, CancellationToken cancellationToken)
@@ -92,6 +94,7 @@ public sealed class GenerateSeatsCommandHandler : IRequestHandler<GenerateSeatsC
 
         _context.Seats.AddRange(newSeats);
         await _context.SaveChangesAsync(cancellationToken);
+        await _cache.RemoveAsync(CacheKeys.HallSeats(hall.Id), cancellationToken);
 
         var totalSeats = hall.Seats.Count;
         return Result.Success(new GenerateSeatsResponse(
@@ -101,4 +104,5 @@ public sealed class GenerateSeatsCommandHandler : IRequestHandler<GenerateSeatsC
             hall.TotalCapacity - totalSeats));
     }
 }
+
 

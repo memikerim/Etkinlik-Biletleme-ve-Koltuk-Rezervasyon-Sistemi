@@ -34,10 +34,12 @@ public sealed class CreateEventCommandValidator : AbstractValidator<CreateEventC
 public sealed class CreateEventCommandHandler : IRequestHandler<CreateEventCommand, Result<EventSummaryDto>>
 {
     private readonly IAppDbContext _context;
+    private readonly ICacheService _cache;
 
-    public CreateEventCommandHandler(IAppDbContext context)
+    public CreateEventCommandHandler(IAppDbContext context, ICacheService cache)
     {
         _context = context;
+        _cache = cache;
     }
 
     public async Task<Result<EventSummaryDto>> Handle(CreateEventCommand request, CancellationToken cancellationToken)
@@ -56,6 +58,8 @@ public sealed class CreateEventCommandHandler : IRequestHandler<CreateEventComma
 
         _context.Events.Add(ev);
         await _context.SaveChangesAsync(cancellationToken);
+        await _cache.RemoveAsync(CacheKeys.EventCategories, cancellationToken);
+        await _cache.RemoveAsync(CacheKeys.PopularEvents(10), cancellationToken);
 
         return Result.Success(new EventSummaryDto(
             ev.Id,
@@ -68,3 +72,4 @@ public sealed class CreateEventCommandHandler : IRequestHandler<CreateEventComma
             0));
     }
 }
+

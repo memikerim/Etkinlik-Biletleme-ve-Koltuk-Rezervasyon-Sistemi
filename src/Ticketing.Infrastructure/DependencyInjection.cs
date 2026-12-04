@@ -1,4 +1,5 @@
-﻿using Ticketing.Infrastructure.BackgroundJobs;
+﻿using Ticketing.Infrastructure.Caching;
+using Ticketing.Infrastructure.BackgroundJobs;
 using Ticketing.Infrastructure.Payments;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -31,8 +32,11 @@ public static class DependencyInjection
         services.AddScoped<IUpcomingEventReminderJob, UpcomingEventReminderJob>();
         services.AddScoped<IDailySalesSummaryJob, DailySalesSummaryJob>();
 
+        services.AddSingleton<ICacheService, RedisCacheService>();
+
         return services;
     }
 }
+
 
 

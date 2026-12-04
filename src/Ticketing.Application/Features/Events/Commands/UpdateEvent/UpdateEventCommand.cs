@@ -36,10 +36,12 @@ public sealed class UpdateEventCommandValidator : AbstractValidator<UpdateEventC
 public sealed class UpdateEventCommandHandler : IRequestHandler<UpdateEventCommand, Result<EventSummaryDto>>
 {
     private readonly IAppDbContext _context;
+    private readonly ICacheService _cache;
 
-    public UpdateEventCommandHandler(IAppDbContext context)
+    public UpdateEventCommandHandler(IAppDbContext context, ICacheService cache)
     {
         _context = context;
+        _cache = cache;
     }
 
     public async Task<Result<EventSummaryDto>> Handle(UpdateEventCommand request, CancellationToken cancellationToken)
@@ -72,6 +74,9 @@ public sealed class UpdateEventCommandHandler : IRequestHandler<UpdateEventComma
         ev.PosterUrl = string.IsNullOrWhiteSpace(request.PosterUrl) ? null : request.PosterUrl.Trim();
 
         await _context.SaveChangesAsync(cancellationToken);
+        await _cache.RemoveAsync(CacheKeys.EventDetail(ev.Id), cancellationToken);
+        await _cache.RemoveAsync(CacheKeys.EventCategories, cancellationToken);
+        await _cache.RemoveAsync(CacheKeys.PopularEvents(10), cancellationToken);
 
         return Result.Success(new EventSummaryDto(
             ev.Id,
@@ -84,3 +89,4 @@ public sealed class UpdateEventCommandHandler : IRequestHandler<UpdateEventComma
             ev.EventSessions.Count));
     }
 }
+

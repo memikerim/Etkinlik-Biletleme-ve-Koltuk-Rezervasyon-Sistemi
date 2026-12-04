@@ -11,14 +11,21 @@ public sealed record GetEventByIdQuery(Guid EventId) : IRequest<Result<EventDeta
 public sealed class GetEventByIdQueryHandler : IRequestHandler<GetEventByIdQuery, Result<EventDetailDto>>
 {
     private readonly IAppDbContext _context;
+    private readonly ICacheService _cache;
 
-    public GetEventByIdQueryHandler(IAppDbContext context)
+    public GetEventByIdQueryHandler(IAppDbContext context, ICacheService cache)
     {
         _context = context;
+        _cache = cache;
     }
 
     public async Task<Result<EventDetailDto>> Handle(GetEventByIdQuery request, CancellationToken cancellationToken)
     {
+        var cacheKey = CacheKeys.EventDetail(request.EventId);
+        var cached = await _cache.GetAsync<EventDetailDto>(cacheKey, cancellationToken);
+        if (cached is not null)
+            return Result.Success(cached);
+
         var ev = await _context.Events
             .AsNoTracking()
             .Where(e => e.Id == request.EventId)
@@ -49,8 +56,10 @@ public sealed class GetEventByIdQueryHandler : IRequestHandler<GetEventByIdQuery
                     .ToList()))
             .SingleOrDefaultAsync(cancellationToken);
 
-        return ev is not null
-            ? Result.Success(ev)
-            : Result.Failure<EventDetailDto>(Error.NotFound("Event.NotFound", "Etkinlik bulunamadı."));
+        if (ev is null)
+            return Result.Failure<EventDetailDto>(Error.NotFound("Event.NotFound", "Etkinlik bulunamadı."));
+
+        await _cache.SetAsync(cacheKey, ev, TimeSpan.FromMinutes(5), cancellationToken);
+        return Result.Success(ev);
     }
 }
