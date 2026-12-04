@@ -246,11 +246,41 @@ namespace Ticketing.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("currency");
+
+                    b.Property<string>("FailureReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("failure_reason");
+
+                    b.Property<string>("IdempotencyKey")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("idempotency_key");
+
+                    b.Property<DateTime?>("PaidAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("paid_at");
+
+                    b.Property<string>("ProviderName")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("provider_name");
+
                     b.Property<string>("ProviderReference")
                         .IsRequired()
                         .HasMaxLength(150)
                         .HasColumnType("character varying(150)")
                         .HasColumnName("provider_reference");
+
+                    b.Property<DateTime?>("RefundedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("refunded_at");
 
                     b.Property<Guid>("ReservationId")
                         .HasColumnType("uuid")
@@ -277,8 +307,10 @@ namespace Ticketing.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_payments_reservation_id");
 
-                    b.HasIndex("UserId")
-                        .HasDatabaseName("ix_payments_user_id");
+                    b.HasIndex("UserId", "IdempotencyKey")
+                        .IsUnique()
+                        .HasDatabaseName("ix_payments_user_id_idempotency_key")
+                        .HasFilter("idempotency_key IS NOT NULL");
 
                     b.ToTable("payments", (string)null);
                 });
@@ -510,6 +542,11 @@ namespace Ticketing.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("payment_id");
 
+                    b.Property<string>("QrCode")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("qr_code");
+
                     b.Property<Guid>("SeatId")
                         .HasColumnType("uuid")
                         .HasColumnName("seat_id");
@@ -530,6 +567,10 @@ namespace Ticketing.Persistence.Migrations
                         .HasColumnType("character varying(64)")
                         .HasColumnName("ticket_code");
 
+                    b.Property<Guid?>("TicketTypeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("ticket_type_id");
+
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
@@ -544,6 +585,11 @@ namespace Ticketing.Persistence.Migrations
                     b.HasIndex("PaymentId")
                         .HasDatabaseName("ix_tickets_payment_id");
 
+                    b.HasIndex("QrCode")
+                        .IsUnique()
+                        .HasDatabaseName("ix_tickets_qr_code")
+                        .HasFilter("qr_code IS NOT NULL");
+
                     b.HasIndex("SeatId")
                         .HasDatabaseName("ix_tickets_seat_id");
 
@@ -551,12 +597,16 @@ namespace Ticketing.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_tickets_ticket_code");
 
+                    b.HasIndex("TicketTypeId")
+                        .HasDatabaseName("ix_tickets_ticket_type_id");
+
                     b.HasIndex("UserId")
                         .HasDatabaseName("ix_tickets_user_id");
 
                     b.HasIndex("SessionId", "SeatId")
                         .IsUnique()
-                        .HasDatabaseName("ix_tickets_session_id_seat_id");
+                        .HasDatabaseName("ix_tickets_session_id_seat_id")
+                        .HasFilter("status IN ('Active', 'Used')");
 
                     b.ToTable("tickets", (string)null);
                 });
@@ -890,6 +940,12 @@ namespace Ticketing.Persistence.Migrations
                         .IsRequired()
                         .HasConstraintName("fk_tickets_event_sessions_session_id");
 
+                    b.HasOne("Ticketing.Domain.Entities.TicketType", "TicketType")
+                        .WithMany()
+                        .HasForeignKey("TicketTypeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_tickets_ticket_types_ticket_type_id");
+
                     b.HasOne("Ticketing.Domain.Entities.User", "User")
                         .WithMany("Tickets")
                         .HasForeignKey("UserId")
@@ -902,6 +958,8 @@ namespace Ticketing.Persistence.Migrations
                     b.Navigation("Seat");
 
                     b.Navigation("Session");
+
+                    b.Navigation("TicketType");
 
                     b.Navigation("User");
                 });

@@ -135,8 +135,16 @@ public class PaymentConfiguration : IEntityTypeConfiguration<Payment>
     public void Configure(EntityTypeBuilder<Payment> builder)
     {
         builder.Property(x => x.Amount).HasPrecision(18, 2);
+        builder.Property(x => x.Currency).HasMaxLength(10).IsRequired();
+        builder.Property(x => x.ProviderName).HasMaxLength(50).IsRequired();
         builder.Property(x => x.ProviderReference).HasMaxLength(150);
+        builder.Property(x => x.IdempotencyKey).HasMaxLength(100);
+        builder.Property(x => x.FailureReason).HasMaxLength(500);
         builder.Property(x => x.Status).HasConversion<string>().HasMaxLength(30);
+
+        builder.HasIndex(x => new { x.UserId, x.IdempotencyKey })
+            .IsUnique()
+            .HasFilter("idempotency_key IS NOT NULL");
 
         builder.HasOne(x => x.Reservation)
             .WithOne(r => r.Payment)
@@ -155,12 +163,19 @@ public class TicketConfiguration : IEntityTypeConfiguration<Ticket>
     public void Configure(EntityTypeBuilder<Ticket> builder)
     {
         builder.Property(x => x.TicketCode).HasMaxLength(64).IsRequired();
+        builder.Property(x => x.QrCode).HasMaxLength(128);
         builder.Property(x => x.FinalPrice).HasPrecision(18, 2);
         builder.Property(x => x.Status).HasConversion<string>().HasMaxLength(30);
 
         builder.HasIndex(x => x.TicketCode).IsUnique();
-        // Çifte satışı veritabanı seviyesinde engelleyen kritik kısıtlama
-        builder.HasIndex(x => new { x.SessionId, x.SeatId }).IsUnique();
+        builder.HasIndex(x => x.QrCode)
+            .IsUnique()
+            .HasFilter("qr_code IS NOT NULL");
+
+        // İade/iptal edilen koltukların yeniden satılabilmesi için yalnızca aktif/kullanılmış biletlerde unique
+        builder.HasIndex(x => new { x.SessionId, x.SeatId })
+            .IsUnique()
+            .HasFilter("status IN ('Active', 'Used')");
 
         builder.HasOne(x => x.Session)
             .WithMany(s => s.Tickets)
@@ -181,9 +196,10 @@ public class TicketConfiguration : IEntityTypeConfiguration<Ticket>
             .WithMany(p => p.Tickets)
             .HasForeignKey(x => x.PaymentId)
             .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne(x => x.TicketType)
+            .WithMany()
+            .HasForeignKey(x => x.TicketTypeId)
+            .OnDelete(DeleteBehavior.Restrict);
     }
 }
-
-
-
-

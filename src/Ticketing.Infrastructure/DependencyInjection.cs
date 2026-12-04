@@ -1,4 +1,5 @@
-﻿using Microsoft.Extensions.Configuration;
+﻿using Ticketing.Infrastructure.Payments;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using StackExchange.Redis;
 using Ticketing.Application.Abstractions;
@@ -20,6 +21,11 @@ public static class DependencyInjection
         services.AddSingleton<IConnectionMultiplexer>(_ => ConnectionMultiplexer.Connect(redisConnection));
         services.AddSingleton<IDistributedLockService, RedisDistributedLockService>();
 
+        services.AddScoped<IPaymentService, MockPaymentProvider>();
+        services.AddScoped<IPaymentService, FailedPaymentProvider>();
+        services.AddScoped<IPaymentProviderFactory, PaymentProviderFactory>();
+
         return services;
     }
 }
+

@@ -18,11 +18,8 @@ public sealed class ConfirmPaymentCommandValidator : AbstractValidator<ConfirmPa
 {
     public ConfirmPaymentCommandValidator()
     {
-        RuleFor(x => x.UserId)
-            .NotEmpty().WithMessage("Kullanıcı kimliği zorunludur.");
-
-        RuleFor(x => x.ReservationId)
-            .NotEmpty().WithMessage("Rezervasyon kimliği zorunludur.");
+        RuleFor(x => x.UserId).NotEmpty().WithMessage("Kullanıcı kimliği zorunludur.");
+        RuleFor(x => x.ReservationId).NotEmpty().WithMessage("Rezervasyon kimliği zorunludur.");
     }
 }
 
@@ -78,6 +75,8 @@ public sealed class ConfirmPaymentCommandHandler
                 ReservationId = reservation.Id,
                 UserId = request.UserId,
                 Amount = totalAmount,
+                Currency = "TRY",
+                ProviderName = request.SimulateFailure ? "Failed" : "Mock",
                 ProviderReference = providerRef
             };
             _context.Payments.Add(payment);
@@ -91,6 +90,8 @@ public sealed class ConfirmPaymentCommandHandler
         if (request.SimulateFailure)
         {
             payment.Status = PaymentStatus.Failed;
+            payment.FailureReason = "Ödeme simülasyonu başarısız olarak işaretlendi.";
+            reservation.Status = ReservationStatus.Cancelled;
             await _context.SaveChangesAsync(cancellationToken);
 
             return Result.Failure<PaymentConfirmationResponse>(
@@ -98,18 +99,24 @@ public sealed class ConfirmPaymentCommandHandler
         }
 
         payment.Status = PaymentStatus.Success;
+        payment.PaidAt = now;
         reservation.Status = ReservationStatus.Confirmed;
 
         var issuedTickets = new List<Ticket>();
         foreach (var item in reservation.Items)
         {
+            var ticketCode = TicketCodeGenerator.GenerateTicketCode();
+            var qrCode = TicketCodeGenerator.GenerateQrCode(reservation.SessionId, item.SeatId, ticketCode);
+
             var ticket = new Ticket
             {
                 SessionId = reservation.SessionId,
                 SeatId = item.SeatId,
                 UserId = request.UserId,
                 Payment = payment,
-                TicketCode = $"TKT-{Guid.NewGuid().ToString("N")[..10].ToUpperInvariant()}",
+                TicketTypeId = item.TicketTypeId,
+                TicketCode = ticketCode,
+                QrCode = qrCode,
                 FinalPrice = item.Price,
                 Status = TicketStatus.Active,
                 IssuedAt = now
@@ -126,6 +133,7 @@ public sealed class ConfirmPaymentCommandHandler
             return new IssuedTicketDto(
                 t.Id,
                 t.TicketCode,
+                t.QrCode ?? string.Empty,
                 seat.RowNumber,
                 seat.SeatNumber,
                 t.FinalPrice,
