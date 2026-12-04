@@ -95,6 +95,10 @@ public class ReservationConfiguration : IEntityTypeConfiguration<Reservation>
     public void Configure(EntityTypeBuilder<Reservation> builder)
     {
         builder.Property(x => x.Status).HasConversion<string>().HasMaxLength(30);
+        builder.Property(x => x.IdempotencyKey).HasMaxLength(100);
+        builder.HasIndex(x => new { x.UserId, x.IdempotencyKey })
+            .IsUnique()
+            .HasFilter("idempotency_key IS NOT NULL");
 
         builder.HasOne(x => x.User)
             .WithMany(u => u.Reservations)
@@ -179,5 +183,7 @@ public class TicketConfiguration : IEntityTypeConfiguration<Ticket>
             .OnDelete(DeleteBehavior.Restrict);
     }
 }
+
+
 
 

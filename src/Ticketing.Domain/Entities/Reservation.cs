@@ -9,6 +9,8 @@ public class Reservation : BaseEntity
     public Guid SessionId { get; set; }
     public ReservationStatus Status { get; set; } = ReservationStatus.Pending;
     public DateTime ExpiresAt { get; set; }
+    public string? IdempotencyKey { get; set; }
+    public int ExtensionCount { get; set; } = 0;
 
     public User User { get; set; } = null!;
     public EventSession Session { get; set; } = null!;

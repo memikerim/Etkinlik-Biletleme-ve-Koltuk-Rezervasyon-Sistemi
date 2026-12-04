@@ -6,6 +6,8 @@ using Ticketing.Application.Features.TicketTypes.Commands.CreateTicketType;
 using Ticketing.Application.Features.TicketTypes.Commands.DeleteTicketType;
 using Ticketing.Application.Features.TicketTypes.Commands.UpdateTicketType;
 using Ticketing.Application.Features.TicketTypes.Dtos;
+using Ticketing.Application.Features.Reservations.Dtos;
+using Ticketing.Application.Features.Reservations.Queries.GetSessionSeatAvailability;
 using Ticketing.Application.Features.TicketTypes.Queries.GetTicketTypesBySession;
 
 namespace Ticketing.WebApi.Controllers;
@@ -18,6 +20,15 @@ public class SessionsController : BaseApiController
     public SessionsController(ISender sender)
     {
         _sender = sender;
+    }
+
+    [HttpGet("/api/v1/event-sessions/{sessionId:guid}/seat-availability")]
+    public async Task<ActionResult<SessionSeatAvailabilityResponse>> GetSeatAvailability(
+        Guid sessionId,
+        CancellationToken cancellationToken)
+    {
+        var result = await _sender.Send(new GetSessionSeatAvailabilityQuery(sessionId), cancellationToken);
+        return result.IsSuccess ? Ok(result.Value) : HandleFailure(result);
     }
 
     [HttpGet("{sessionId:guid}/ticket-types")]
@@ -99,3 +110,4 @@ public class SessionsController : BaseApiController
         return result.IsSuccess ? NoContent() : HandleFailure(result);
     }
 }
+

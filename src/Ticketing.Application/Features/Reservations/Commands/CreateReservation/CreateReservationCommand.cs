@@ -13,7 +13,8 @@ namespace Ticketing.Application.Features.Reservations.Commands.CreateReservation
 public sealed record CreateReservationCommand(
     Guid UserId,
     Guid SessionId,
-    List<Guid> SeatIds) : IRequest<Result<ReservationResponse>>;
+    List<Guid> SeatIds,
+    string? IdempotencyKey = null) : IRequest<Result<ReservationResponse>>;
 
 public sealed class CreateReservationCommandValidator : AbstractValidator<CreateReservationCommand>
 {
@@ -32,12 +33,17 @@ public sealed class CreateReservationCommandValidator : AbstractValidator<Create
 
         RuleForEach(x => x.SeatIds)
             .NotEmpty().WithMessage("Geçersiz koltuk kimliği gönderildi.");
+
+        RuleFor(x => x.IdempotencyKey)
+            .MaximumLength(100).WithMessage("Idempotency-Key en fazla 100 karakter olabilir.")
+            .When(x => !string.IsNullOrWhiteSpace(x.IdempotencyKey));
     }
 }
 
 public sealed class CreateReservationCommandHandler
     : IRequestHandler<CreateReservationCommand, Result<ReservationResponse>>
 {
+    private const int MaxSeatsPerUserPerSession = 6;
     private readonly IAppDbContext _context;
     private readonly IDistributedLockService _lockService;
 
@@ -53,6 +59,47 @@ public sealed class CreateReservationCommandHandler
         CreateReservationCommand request,
         CancellationToken cancellationToken)
     {
+        var normalizedKey = string.IsNullOrWhiteSpace(request.IdempotencyKey)
+            ? null
+            : request.IdempotencyKey.Trim();
+
+        if (normalizedKey is not null)
+        {
+            var existing = await _context.Reservations
+                .AsNoTracking()
+                .Include(r => r.Session)
+                    .ThenInclude(s => s.Event)
+                .Include(r => r.Items)
+                    .ThenInclude(i => i.Seat)
+                .SingleOrDefaultAsync(
+                    r => r.UserId == request.UserId && r.IdempotencyKey == normalizedKey,
+                    cancellationToken);
+
+            if (existing is not null)
+            {
+                var existingItems = existing.Items
+                    .Select(i => new ReservationItemDto(
+                        i.SeatId,
+                        i.Seat.RowNumber,
+                        i.Seat.SeatNumber,
+                        i.Seat.Category.ToString(),
+                        i.Price))
+                    .OrderBy(i => i.RowNumber)
+                    .ThenBy(i => i.SeatNumber)
+                    .ToList();
+
+                return Result.Success(new ReservationResponse(
+                    existing.Id,
+                    existing.SessionId,
+                    existing.Session.Event.Title,
+                    existing.Session.StartTime,
+                    existing.Status.ToString(),
+                    existing.ExpiresAt,
+                    existingItems.Sum(i => i.Price),
+                    existingItems));
+            }
+        }
+
         var distinctSeatIds = request.SeatIds.Distinct().OrderBy(id => id).ToList();
 
         var session = await _context.EventSessions
@@ -64,6 +111,26 @@ public sealed class CreateReservationCommandHandler
         if (session is null)
             return Result.Failure<ReservationResponse>(
                 Error.NotFound("Session.NotFound", "Yayında olan böyle bir seans bulunamadı."));
+
+        var now = DateTime.UtcNow;
+        if (session.StartTime <= now)
+            return Result.Failure<ReservationResponse>(
+                Error.Validation("Session.AlreadyStarted", "Başlamış veya geçmiş bir seans için rezervasyon yapılamaz."));
+
+        var userActiveSeatCount = await _context.ReservationItems
+            .AsNoTracking()
+            .CountAsync(
+                ri => ri.Reservation.UserId == request.UserId &&
+                      ri.Reservation.SessionId == session.Id &&
+                      (ri.Reservation.Status == ReservationStatus.Confirmed ||
+                       (ri.Reservation.Status == ReservationStatus.Pending && ri.Reservation.ExpiresAt > now)),
+                cancellationToken);
+
+        if (userActiveSeatCount + distinctSeatIds.Count > MaxSeatsPerUserPerSession)
+            return Result.Failure<ReservationResponse>(
+                Error.Validation(
+                    "Reservation.MaxSeatLimitExceeded",
+                    $"Bir kullanıcı aynı seans için en fazla {MaxSeatsPerUserPerSession} koltuk alabilir. Mevcut aktif koltuk sayınız: {userActiveSeatCount}."));
 
         var seats = await _context.Seats
             .Where(s => s.Hall.Id == session.Hall.Id && distinctSeatIds.Contains(s.Id))
@@ -92,7 +159,7 @@ public sealed class CreateReservationCommandHandler
                 acquiredLocks.Add((lockKey, lockToken));
             }
 
-            var now = DateTime.UtcNow;
+            now = DateTime.UtcNow;
 
             var activeSessionItems = await _context.ReservationItems
                 .AsNoTracking()
@@ -120,7 +187,9 @@ public sealed class CreateReservationCommandHandler
                 UserId = request.UserId,
                 SessionId = session.Id,
                 Status = ReservationStatus.Pending,
-                ExpiresAt = now.AddMinutes(10)
+                ExpiresAt = now.AddMinutes(10),
+                IdempotencyKey = normalizedKey,
+                ExtensionCount = 0
             };
 
             foreach (var seat in seats)

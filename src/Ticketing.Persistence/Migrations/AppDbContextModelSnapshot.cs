@@ -349,6 +349,15 @@ namespace Ticketing.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("expires_at");
 
+                    b.Property<int>("ExtensionCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("extension_count");
+
+                    b.Property<string>("IdempotencyKey")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("idempotency_key");
+
                     b.Property<Guid>("SessionId")
                         .HasColumnType("uuid")
                         .HasColumnName("session_id");
@@ -373,8 +382,10 @@ namespace Ticketing.Persistence.Migrations
                     b.HasIndex("SessionId")
                         .HasDatabaseName("ix_reservations_session_id");
 
-                    b.HasIndex("UserId")
-                        .HasDatabaseName("ix_reservations_user_id");
+                    b.HasIndex("UserId", "IdempotencyKey")
+                        .IsUnique()
+                        .HasDatabaseName("ix_reservations_user_id_idempotency_key")
+                        .HasFilter("idempotency_key IS NOT NULL");
 
                     b.ToTable("reservations", (string)null);
                 });

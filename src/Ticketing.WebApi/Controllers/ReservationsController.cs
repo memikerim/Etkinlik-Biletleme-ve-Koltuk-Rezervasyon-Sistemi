@@ -3,8 +3,10 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Ticketing.Application.Features.Reservations.Commands.CancelReservation;
 using Ticketing.Application.Features.Reservations.Commands.CreateReservation;
+using Ticketing.Application.Features.Reservations.Commands.ExtendReservation;
 using Ticketing.Application.Features.Reservations.Dtos;
 using Ticketing.Application.Features.Reservations.Queries.GetMyReservations;
+using Ticketing.Application.Features.Reservations.Queries.GetReservationById;
 
 namespace Ticketing.WebApi.Controllers;
 
@@ -22,21 +24,36 @@ public class ReservationsController : BaseApiController
     [HttpPost]
     public async Task<ActionResult<ReservationResponse>> CreateReservation(
         [FromBody] CreateReservationRequest request,
+        [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey,
         CancellationToken cancellationToken)
     {
         var userId = GetCurrentUserId();
         if (userId is null)
             return Unauthorized();
 
-        var command = new CreateReservationCommand(userId.Value, request.SessionId, request.SeatIds);
+        var command = new CreateReservationCommand(userId.Value, request.SessionId, request.SeatIds, idempotencyKey);
         var result = await _sender.Send(command, cancellationToken);
 
         return result.IsSuccess
-            ? CreatedAtAction(nameof(GetMyReservations), result.Value)
+            ? CreatedAtAction(nameof(GetReservationById), new { id = result.Value.ReservationId }, result.Value)
             : HandleFailure(result);
     }
 
+    [HttpGet("{id:guid}")]
+    public async Task<ActionResult<ReservationResponse>> GetReservationById(
+        Guid id,
+        CancellationToken cancellationToken)
+    {
+        var userId = GetCurrentUserId();
+        if (userId is null)
+            return Unauthorized();
+
+        var result = await _sender.Send(new GetReservationByIdQuery(id, userId.Value, IsAdmin()), cancellationToken);
+        return result.IsSuccess ? Ok(result.Value) : HandleFailure(result);
+    }
+
     [HttpGet("my")]
+    [HttpGet("/api/v1/users/me/reservations")]
     public async Task<ActionResult<List<ReservationResponse>>> GetMyReservations(CancellationToken cancellationToken)
     {
         var userId = GetCurrentUserId();
@@ -47,6 +64,7 @@ public class ReservationsController : BaseApiController
         return result.IsSuccess ? Ok(result.Value) : HandleFailure(result);
     }
 
+    [HttpPost("{reservationId:guid}/cancel")]
     [HttpDelete("{reservationId:guid}")]
     public async Task<IActionResult> CancelReservation(Guid reservationId, CancellationToken cancellationToken)
     {
@@ -57,5 +75,17 @@ public class ReservationsController : BaseApiController
         var result = await _sender.Send(new CancelReservationCommand(userId.Value, reservationId), cancellationToken);
         return result.IsSuccess ? NoContent() : HandleFailure(result);
     }
-}
 
+    [HttpPost("{reservationId:guid}/extend")]
+    public async Task<ActionResult<ExtendReservationResponse>> ExtendReservation(
+        Guid reservationId,
+        CancellationToken cancellationToken)
+    {
+        var userId = GetCurrentUserId();
+        if (userId is null)
+            return Unauthorized();
+
+        var result = await _sender.Send(new ExtendReservationCommand(userId.Value, reservationId), cancellationToken);
+        return result.IsSuccess ? Ok(result.Value) : HandleFailure(result);
+    }
+}
