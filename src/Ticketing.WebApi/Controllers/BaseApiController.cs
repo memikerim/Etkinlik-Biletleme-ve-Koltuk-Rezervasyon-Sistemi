@@ -13,6 +13,8 @@ public abstract class BaseApiController : ControllerBase
         return Guid.TryParse(rawId, out var id) ? id : null;
     }
 
+    protected bool IsAdmin() => User.IsInRole("Admin");
+
     protected ActionResult HandleFailure(Result result)
     {
         if (result.IsSuccess)

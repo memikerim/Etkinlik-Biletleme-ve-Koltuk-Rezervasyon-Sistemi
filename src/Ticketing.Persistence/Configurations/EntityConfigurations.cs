@@ -60,6 +60,13 @@ public class EventConfiguration : IEntityTypeConfiguration<Event>
     {
         builder.Property(x => x.Title).HasMaxLength(250).IsRequired();
         builder.Property(x => x.Category).HasMaxLength(100).IsRequired();
+        builder.Property(x => x.PosterUrl).HasMaxLength(500);
+        builder.Property(x => x.Status).HasConversion<string>().HasMaxLength(30);
+
+        builder.HasOne(x => x.Organizer)
+            .WithMany()
+            .HasForeignKey(x => x.OrganizerId)
+            .OnDelete(DeleteBehavior.Restrict);
     }
 }
 
@@ -172,3 +179,5 @@ public class TicketConfiguration : IEntityTypeConfiguration<Ticket>
             .OnDelete(DeleteBehavior.Restrict);
     }
 }
+
+

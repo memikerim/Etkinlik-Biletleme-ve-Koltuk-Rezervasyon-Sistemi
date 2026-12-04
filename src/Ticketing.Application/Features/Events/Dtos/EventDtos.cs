@@ -1,5 +1,27 @@
 ﻿namespace Ticketing.Application.Features.Events.Dtos;
 
+public record EventSummaryDto(
+    Guid Id,
+    string Title,
+    string Category,
+    int DurationMinutes,
+    int MinimumAge,
+    string? PosterUrl,
+    string Status,
+    int SessionCount);
+
+public record EventDetailDto(
+    Guid Id,
+    string Title,
+    string Description,
+    string Category,
+    int DurationMinutes,
+    int MinimumAge,
+    string? PosterUrl,
+    string Status,
+    Guid? OrganizerId,
+    List<EventSessionDto> Sessions);
+
 public record EventSessionDto(
     Guid SessionId,
     Guid EventId,
@@ -27,3 +49,25 @@ public record SessionSeatMapResponse(
     string HallName,
     DateTime StartTime,
     List<SeatMapItemDto> Seats);
+
+public record CreateEventRequest(
+    string Title,
+    string Description,
+    string Category,
+    int DurationMinutes,
+    int MinimumAge = 0,
+    string? PosterUrl = null);
+
+public record UpdateEventRequest(
+    string Title,
+    string Description,
+    string Category,
+    int DurationMinutes,
+    int MinimumAge = 0,
+    string? PosterUrl = null);
+
+public record CreateEventSessionRequest(
+    Guid HallId,
+    DateTime StartTime,
+    DateTime EndTime,
+    decimal BasePrice);
