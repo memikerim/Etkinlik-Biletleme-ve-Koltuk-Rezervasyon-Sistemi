@@ -11,6 +11,7 @@ public interface IAppDbContext
     DbSet<Seat> Seats { get; }
     DbSet<Event> Events { get; }
     DbSet<EventSession> EventSessions { get; }
+    DbSet<TicketType> TicketTypes { get; }
     DbSet<Reservation> Reservations { get; }
     DbSet<ReservationItem> ReservationItems { get; }
     DbSet<Payment> Payments { get; }

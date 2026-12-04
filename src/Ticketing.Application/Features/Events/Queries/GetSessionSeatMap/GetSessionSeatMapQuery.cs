@@ -2,6 +2,7 @@
 using Microsoft.EntityFrameworkCore;
 using Ticketing.Application.Abstractions;
 using Ticketing.Application.Features.Events.Dtos;
+using Ticketing.Application.Features.TicketTypes;
 using Ticketing.Domain.Common;
 using Ticketing.Domain.Enums;
 
@@ -27,6 +28,7 @@ public sealed class GetSessionSeatMapQueryHandler
             .AsNoTracking()
             .Include(s => s.Event)
             .Include(s => s.Hall)
+            .Include(s => s.TicketTypes)
             .FirstOrDefaultAsync(s => s.Id == request.SessionId, cancellationToken);
 
         if (session is null)
@@ -35,14 +37,20 @@ public sealed class GetSessionSeatMapQueryHandler
 
         var now = DateTime.UtcNow;
 
-        var occupiedSeatIds = await _context.ReservationItems
+        var activeItems = await _context.ReservationItems
             .AsNoTracking()
             .Where(ri =>
                 ri.Reservation.SessionId == request.SessionId &&
                 (ri.Reservation.Status == ReservationStatus.Confirmed ||
                  (ri.Reservation.Status == ReservationStatus.Pending && ri.Reservation.ExpiresAt > now)))
-            .Select(ri => ri.SeatId)
-            .ToHashSetAsync(cancellationToken);
+            .Select(ri => new { ri.SeatId, ri.TicketTypeId })
+            .ToListAsync(cancellationToken);
+
+        var occupiedSeatIds = activeItems.Select(x => x.SeatId).ToHashSet();
+        var usedCountsByTicketType = activeItems
+            .Where(x => x.TicketTypeId.HasValue)
+            .GroupBy(x => x.TicketTypeId!.Value)
+            .ToDictionary(g => g.Key, g => g.Count());
 
         var seats = await _context.Seats
             .AsNoTracking()
@@ -51,13 +59,23 @@ public sealed class GetSessionSeatMapQueryHandler
             .ThenBy(s => s.SeatNumber)
             .ToListAsync(cancellationToken);
 
-        var seatItems = seats.Select(seat => new SeatMapItemDto(
-            seat.Id,
-            seat.RowNumber,
-            seat.SeatNumber,
-            seat.Category.ToString(),
-            CalculateSeatPrice(session.BasePrice, seat.Category),
-            IsAvailable: seat.IsActive && !occupiedSeatIds.Contains(seat.Id))).ToList();
+        var seatItems = seats.Select(seat =>
+        {
+            var pricing = TicketPricingHelper.ResolveForSeat(
+                session.BasePrice,
+                seat.Category,
+                session.TicketTypes.ToList(),
+                usedCountsByTicketType,
+                now);
+
+            return new SeatMapItemDto(
+                seat.Id,
+                seat.RowNumber,
+                seat.SeatNumber,
+                seat.Category.ToString(),
+                pricing.Price,
+                IsAvailable: seat.IsActive && pricing.IsAvailableForSale && !occupiedSeatIds.Contains(seat.Id));
+        }).ToList();
 
         return Result.Success(new SessionSeatMapResponse(
             session.Id,
@@ -66,12 +84,4 @@ public sealed class GetSessionSeatMapQueryHandler
             session.StartTime,
             seatItems));
     }
-
-    private static decimal CalculateSeatPrice(decimal basePrice, SeatCategory category) => category switch
-    {
-        SeatCategory.Vip => basePrice * 1.5m,
-        SeatCategory.Balcony => basePrice * 0.8m,
-        _ => basePrice
-    };
 }
-

@@ -9,5 +9,9 @@ public class ReservationItem : BaseEntity
     public decimal Price { get; set; }
 
     public Reservation Reservation { get; set; } = null!;
+    public Guid? TicketTypeId { get; set; }
+
     public Seat Seat { get; set; } = null!;
+    public TicketType? TicketType { get; set; }
 }
+

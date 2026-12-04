@@ -403,6 +403,10 @@ namespace Ticketing.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("seat_id");
 
+                    b.Property<Guid?>("TicketTypeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("ticket_type_id");
+
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
@@ -415,6 +419,9 @@ namespace Ticketing.Persistence.Migrations
 
                     b.HasIndex("SeatId")
                         .HasDatabaseName("ix_reservation_items_seat_id");
+
+                    b.HasIndex("TicketTypeId")
+                        .HasDatabaseName("ix_reservation_items_ticket_type_id");
 
                     b.ToTable("reservation_items", (string)null);
                 });
@@ -541,6 +548,68 @@ namespace Ticketing.Persistence.Migrations
                         .HasDatabaseName("ix_tickets_session_id_seat_id");
 
                     b.ToTable("tickets", (string)null);
+                });
+
+            modelBuilder.Entity("Ticketing.Domain.Entities.TicketType", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("name");
+
+                    b.Property<decimal>("Price")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("price");
+
+                    b.Property<int>("Quota")
+                        .HasColumnType("integer")
+                        .HasColumnName("quota");
+
+                    b.Property<DateTime>("SaleEnd")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("sale_end");
+
+                    b.Property<DateTime>("SaleStart")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("sale_start");
+
+                    b.Property<string>("SeatCategory")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("seat_category");
+
+                    b.Property<Guid>("SessionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("session_id");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_ticket_types");
+
+                    b.HasIndex("SessionId", "Name")
+                        .IsUnique()
+                        .HasDatabaseName("ix_ticket_types_session_id_name");
+
+                    b.ToTable("TicketTypes", (string)null);
                 });
 
             modelBuilder.Entity("Ticketing.Domain.Entities.User", b =>
@@ -762,9 +831,17 @@ namespace Ticketing.Persistence.Migrations
                         .IsRequired()
                         .HasConstraintName("fk_reservation_items_seats_seat_id");
 
+                    b.HasOne("Ticketing.Domain.Entities.TicketType", "TicketType")
+                        .WithMany()
+                        .HasForeignKey("TicketTypeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_reservation_items_ticket_types_ticket_type_id");
+
                     b.Navigation("Reservation");
 
                     b.Navigation("Seat");
+
+                    b.Navigation("TicketType");
                 });
 
             modelBuilder.Entity("Ticketing.Domain.Entities.Seat", b =>
@@ -818,6 +895,18 @@ namespace Ticketing.Persistence.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("Ticketing.Domain.Entities.TicketType", b =>
+                {
+                    b.HasOne("Ticketing.Domain.Entities.EventSession", "Session")
+                        .WithMany("TicketTypes")
+                        .HasForeignKey("SessionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_ticket_types_event_sessions_session_id");
+
+                    b.Navigation("Session");
+                });
+
             modelBuilder.Entity("Ticketing.Domain.Entities.Event", b =>
                 {
                     b.Navigation("EventSessions");
@@ -826,6 +915,8 @@ namespace Ticketing.Persistence.Migrations
             modelBuilder.Entity("Ticketing.Domain.Entities.EventSession", b =>
                 {
                     b.Navigation("Reservations");
+
+                    b.Navigation("TicketTypes");
 
                     b.Navigation("Tickets");
                 });

@@ -15,6 +15,7 @@ public class EventSession : BaseEntity
 
     public Event Event { get; set; } = null!;
     public Hall Hall { get; set; } = null!;
+    public ICollection<TicketType> TicketTypes { get; set; } = new List<TicketType>();
     public ICollection<Reservation> Reservations { get; set; } = new List<Reservation>();
     public ICollection<Ticket> Tickets { get; set; } = new List<Ticket>();
 }

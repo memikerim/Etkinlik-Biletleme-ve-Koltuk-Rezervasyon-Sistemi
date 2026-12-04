@@ -3,6 +3,7 @@ using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Ticketing.Application.Abstractions;
 using Ticketing.Application.Features.Reservations.Dtos;
+using Ticketing.Application.Features.TicketTypes;
 using Ticketing.Domain.Common;
 using Ticketing.Domain.Entities;
 using Ticketing.Domain.Enums;
@@ -57,6 +58,7 @@ public sealed class CreateReservationCommandHandler
         var session = await _context.EventSessions
             .Include(s => s.Event)
             .Include(s => s.Hall)
+            .Include(s => s.TicketTypes)
             .FirstOrDefaultAsync(s => s.Id == request.SessionId && s.Status == SessionStatus.Published, cancellationToken);
 
         if (session is null)
@@ -92,18 +94,26 @@ public sealed class CreateReservationCommandHandler
 
             var now = DateTime.UtcNow;
 
-            var alreadyTakenSeatIds = await _context.ReservationItems
+            var activeSessionItems = await _context.ReservationItems
+                .AsNoTracking()
                 .Where(ri =>
-                    distinctSeatIds.Contains(ri.SeatId) &&
                     ri.Reservation.SessionId == session.Id &&
                     (ri.Reservation.Status == ReservationStatus.Confirmed ||
                      (ri.Reservation.Status == ReservationStatus.Pending && ri.Reservation.ExpiresAt > now)))
-                .Select(ri => ri.SeatId)
+                .Select(ri => new { ri.SeatId, ri.TicketTypeId })
                 .ToListAsync(cancellationToken);
 
-            if (alreadyTakenSeatIds.Count > 0)
+            var takenSet = activeSessionItems.Select(x => x.SeatId).ToHashSet();
+            if (distinctSeatIds.Any(id => takenSet.Contains(id)))
                 return Result.Failure<ReservationResponse>(
                     Error.Conflict("Seat.AlreadyTaken", "Seçtiğiniz koltuklardan biri veya birkaçı zaten rezerve edilmiş veya satılmış."));
+
+            var usedCountsByTicketType = activeSessionItems
+                .Where(x => x.TicketTypeId.HasValue)
+                .GroupBy(x => x.TicketTypeId!.Value)
+                .ToDictionary(g => g.Key, g => g.Count());
+
+            var sessionTicketTypes = session.TicketTypes.ToList();
 
             var reservation = new Reservation
             {
@@ -115,10 +125,28 @@ public sealed class CreateReservationCommandHandler
 
             foreach (var seat in seats)
             {
+                var pricing = TicketPricingHelper.ResolveForSeat(
+                    session.BasePrice,
+                    seat.Category,
+                    sessionTicketTypes,
+                    usedCountsByTicketType,
+                    now);
+
+                if (!pricing.IsAvailableForSale)
+                    return Result.Failure<ReservationResponse>(
+                        Error.Conflict("TicketType.Unavailable", pricing.UnavailableReason ?? "Seçilen koltuk şu an satışa uygun değil."));
+
+                if (pricing.TicketTypeId.HasValue)
+                {
+                    usedCountsByTicketType[pricing.TicketTypeId.Value] =
+                        usedCountsByTicketType.GetValueOrDefault(pricing.TicketTypeId.Value, 0) + 1;
+                }
+
                 reservation.Items.Add(new ReservationItem
                 {
                     SeatId = seat.Id,
-                    Price = CalculateSeatPrice(session.BasePrice, seat.Category)
+                    TicketTypeId = pricing.TicketTypeId,
+                    Price = pricing.Price
                 });
             }
 
@@ -156,12 +184,4 @@ public sealed class CreateReservationCommandHandler
             }
         }
     }
-
-    private static decimal CalculateSeatPrice(decimal basePrice, SeatCategory category) => category switch
-    {
-        SeatCategory.Vip => basePrice * 1.5m,
-        SeatCategory.Balcony => basePrice * 0.8m,
-        _ => basePrice
-    };
 }
-
