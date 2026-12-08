@@ -1,0 +1,176 @@
+import { apiClient } from './client';
+import type {
+  AdminDashboardDto,
+  AuthResponse,
+  CreateEventRequest,
+  CreateEventSessionRequest,
+  EventDetailDto,
+  EventQueryParams,
+  EventReviewsResponse,
+  EventSessionDto,
+  EventSummaryDto,
+  ExtendReservationResponse,
+  FavoriteEventDto,
+  ForgotPasswordResponse,
+  HallDto,
+  HallSeatDto,
+  LoginRequest,
+  MyTicketDto,
+  NotificationDto,
+  OrganizerDashboardDto,
+  PagedResult,
+  PaymentDetailDto,
+  RegisterRequest,
+  ReservationResponse,
+  ReviewDto,
+  SessionSeatAvailabilityResponse,
+  UnreadNotificationCountDto,
+  UserProfileDto,
+  VenueDetailDto,
+  VenueDto,
+} from '../types/api';
+
+export const authApi = {
+  login: (payload: LoginRequest) =>
+    apiClient.post<AuthResponse>('/api/v1/auth/login', payload).then((r) => r.data),
+  register: (payload: RegisterRequest) =>
+    apiClient.post<AuthResponse>('/api/v1/auth/register', payload).then((r) => r.data),
+  me: () => apiClient.get<UserProfileDto>('/api/v1/auth/me').then((r) => r.data),
+  logout: (refreshToken: string | null) =>
+    apiClient.post('/api/v1/auth/logout', { refreshToken }),
+  forgotPassword: (email: string) =>
+    apiClient
+      .post<ForgotPasswordResponse>('/api/v1/auth/forgot-password', { email })
+      .then((r) => r.data),
+  resetPassword: (payload: { email: string; token: string; newPassword: string }) =>
+    apiClient.post('/api/v1/auth/reset-password', payload),
+};
+
+export const eventsApi = {
+  list: (params: EventQueryParams) =>
+    apiClient
+      .get<PagedResult<EventSummaryDto>>('/api/v1/events', { params })
+      .then((r) => r.data),
+  getById: (id: string) =>
+    apiClient.get<EventDetailDto>(`/api/v1/events/${id}`).then((r) => r.data),
+  getCategories: () =>
+    apiClient.get<string[]>('/api/v1/events/categories').then((r) => r.data),
+  getCities: () => apiClient.get<string[]>('/api/v1/events/cities').then((r) => r.data),
+  getPopular: (limit = 6) =>
+    apiClient
+      .get<EventSummaryDto[]>('/api/v1/events/popular', { params: { limit } })
+      .then((r) => r.data),
+  getSeatAvailability: (sessionId: string) =>
+    apiClient
+      .get<SessionSeatAvailabilityResponse>(`/api/v1/event-sessions/${sessionId}/seat-availability`)
+      .then((r) => r.data),
+  create: (payload: CreateEventRequest) =>
+    apiClient.post<EventSummaryDto>('/api/v1/events', payload).then((r) => r.data),
+  publish: (id: string) => apiClient.post(`/api/v1/events/${id}/publish`),
+  cancel: (id: string) => apiClient.post(`/api/v1/events/${id}/cancel`),
+  createSession: (eventId: string, payload: CreateEventSessionRequest) =>
+    apiClient
+      .post<EventSessionDto>(`/api/v1/events/${eventId}/sessions`, payload)
+      .then((r) => r.data),
+};
+
+export const reservationsApi = {
+  create: (sessionId: string, seatIds: string[], idempotencyKey: string) =>
+    apiClient
+      .post<ReservationResponse>(
+        '/api/v1/reservations',
+        { sessionId, seatIds },
+        { headers: { 'Idempotency-Key': idempotencyKey } },
+      )
+      .then((r) => r.data),
+  getById: (id: string) =>
+    apiClient.get<ReservationResponse>(`/api/v1/reservations/${id}`).then((r) => r.data),
+  myReservations: () =>
+    apiClient.get<ReservationResponse[]>('/api/v1/users/me/reservations').then((r) => r.data),
+  cancel: (id: string) => apiClient.post(`/api/v1/reservations/${id}/cancel`),
+  extend: (id: string) =>
+    apiClient
+      .post<ExtendReservationResponse>(`/api/v1/reservations/${id}/extend`)
+      .then((r) => r.data),
+};
+
+export const paymentsApi = {
+  create: (reservationId: string, provider: string, idempotencyKey: string) =>
+    apiClient
+      .post<PaymentDetailDto>(
+        '/api/v1/payments',
+        { reservationId, provider },
+        { headers: { 'Idempotency-Key': idempotencyKey } },
+      )
+      .then((r) => r.data),
+  complete: (paymentId: string) =>
+    apiClient.post<PaymentDetailDto>(`/api/v1/payments/${paymentId}/complete`).then((r) => r.data),
+  fail: (paymentId: string, reason?: string) =>
+    apiClient
+      .post<PaymentDetailDto>(`/api/v1/payments/${paymentId}/fail`, { reason })
+      .then((r) => r.data),
+  refund: (paymentId: string) =>
+    apiClient.post<PaymentDetailDto>(`/api/v1/payments/${paymentId}/refund`).then((r) => r.data),
+};
+
+export const ticketsApi = {
+  myTickets: () => apiClient.get<MyTicketDto[]>('/api/v1/tickets/my').then((r) => r.data),
+};
+
+export const favoritesApi = {
+  list: () => apiClient.get<FavoriteEventDto[]>('/api/v1/users/me/favorites').then((r) => r.data),
+  add: (eventId: string) => apiClient.post(`/api/v1/events/${eventId}/favorite`),
+  remove: (eventId: string) => apiClient.delete(`/api/v1/events/${eventId}/favorite`),
+};
+
+export const reviewsApi = {
+  listByEvent: (eventId: string) =>
+    apiClient.get<EventReviewsResponse>(`/api/v1/events/${eventId}/reviews`).then((r) => r.data),
+  create: (eventId: string, rating: number, comment: string) =>
+    apiClient
+      .post<ReviewDto>(`/api/v1/events/${eventId}/reviews`, { rating, comment })
+      .then((r) => r.data),
+  remove: (reviewId: string) => apiClient.delete(`/api/v1/reviews/${reviewId}`),
+};
+
+export const notificationsApi = {
+  list: () => apiClient.get<NotificationDto[]>('/api/v1/notifications').then((r) => r.data),
+  unreadCount: () =>
+    apiClient
+      .get<UnreadNotificationCountDto>('/api/v1/notifications/unread-count')
+      .then((r) => r.data),
+  markRead: (id: string) => apiClient.patch(`/api/v1/notifications/${id}/read`),
+  markAllRead: () => apiClient.patch('/api/v1/notifications/read-all'),
+};
+
+export const venuesApi = {
+  list: () => apiClient.get<VenueDto[]>('/api/v1/venues').then((r) => r.data),
+  getById: (id: string) =>
+    apiClient.get<VenueDetailDto>(`/api/v1/venues/${id}`).then((r) => r.data),
+  create: (payload: { name: string; city: string; address: string }) =>
+    apiClient.post<VenueDto>('/api/v1/venues', payload).then((r) => r.data),
+  createHall: (venueId: string, payload: { name: string; totalCapacity: number }) =>
+    apiClient.post<HallDto>(`/api/v1/venues/${venueId}/halls`, payload).then((r) => r.data),
+};
+
+export const hallsApi = {
+  getSeats: (hallId: string) =>
+    apiClient.get<HallSeatDto[]>(`/api/v1/halls/${hallId}/seats`).then((r) => r.data),
+  generateSeats: (
+    hallId: string,
+    payload: { rows: string[]; seatsPerRow: number; category: number },
+  ) => apiClient.post(`/api/v1/halls/${hallId}/seats/generate`, payload).then((r) => r.data),
+  updateSeatStatus: (hallId: string, seatId: string, isActive: boolean) =>
+    apiClient
+      .patch<HallSeatDto>(`/api/v1/halls/${hallId}/seats/${seatId}/status`, { isActive })
+      .then((r) => r.data),
+};
+
+export const reportsApi = {
+  organizerDashboard: () =>
+    apiClient.get<OrganizerDashboardDto>('/api/v1/reports/organizer-dashboard').then((r) => r.data),
+  adminDashboard: () =>
+    apiClient.get<AdminDashboardDto>('/api/v1/reports/admin-dashboard').then((r) => r.data),
+  exportReport: (reportType: string, format: 'csv' | 'excel' | 'pdf') =>
+    apiClient.post('/api/v1/reports/export', { reportType, format }).then((r) => r.data),
+};

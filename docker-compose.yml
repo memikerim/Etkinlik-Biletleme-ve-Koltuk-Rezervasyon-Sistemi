@@ -102,6 +102,21 @@ services:
     networks:
       - ticketing_network
 
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_BASE_URL: http://localhost:5291
+    container_name: ticketing_frontend
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - "3000:80"
+    networks:
+      - ticketing_network
+
 volumes:
   postgres_data:
   redis_data:
