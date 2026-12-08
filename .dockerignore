@@ -1,0 +1,10 @@
+﻿**/.git
+**/.vs
+**/.vscode
+**/bin
+**/obj
+**/logs
+**/*.user
+**/*.suo
+.env
+docs/

@@ -1,0 +1,42 @@
+name: Ticketing CI
+
+on:
+  push:
+    branches: [ "main", "master", "develop" ]
+  pull_request:
+    branches: [ "main", "master", "develop" ]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 9
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '9.0.x'
+
+      - name: Restore dependencies
+        run: dotnet restore
+
+      - name: Security Scan (Vulnerable Packages)
+        run: dotnet list package --vulnerable --include-transitive
+
+      - name: Build & Code Quality Analysis (Release)
+        run: dotnet build --no-restore --configuration Release
+
+      - name: Run Architecture, Unit & Integration Tests with Coverage
+        run: dotnet test --no-build --configuration Release --verbosity normal --collect:"XPlat Code Coverage" --results-directory ./TestResults
+
+      - name: Upload Test Coverage Artifacts
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-coverage-results
+          path: ./TestResults
+
+      - name: Build Docker Image
+        run: docker build -t ticketing-api:ci .

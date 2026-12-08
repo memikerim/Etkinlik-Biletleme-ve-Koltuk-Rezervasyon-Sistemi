@@ -1,76 +1,104 @@
-
-
 services:
-  # 1. PostgreSQL Veritabanı
   postgres:
     image: postgres:16-alpine
     container_name: ticketing_postgres
-    restart: always
+    restart: unless-stopped
     environment:
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: supersecretpassword
-      POSTGRES_DB: ticketing_db
+      POSTGRES_DB: ${POSTGRES_DB:-ticketing_db}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
     ports:
-      - "5435:5432"
+      - "${POSTGRES_PORT:-5435}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-ticketing_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
     networks:
       - ticketing_network
 
-  # 2. Redis Cache & Dağıtık Kilit (Distributed Lock)
   redis:
     image: redis:7-alpine
     container_name: ticketing_redis
-    restart: always
+    restart: unless-stopped
     command: redis-server --appendonly yes
     ports:
       - "6379:6379"
     volumes:
       - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
     networks:
       - ticketing_network
 
-  # 3. pgAdmin (PostgreSQL Görsel Yönetim Paneli)
   pgadmin:
     image: dpage/pgadmin4:latest
     container_name: ticketing_pgadmin
-    restart: always
+    restart: unless-stopped
     environment:
-      PGADMIN_DEFAULT_EMAIL: admin@ticketing.com
-      PGADMIN_DEFAULT_PASSWORD: admin
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_DEFAULT_EMAIL:-admin@ticketing.com}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_DEFAULT_PASSWORD:-admin}
     ports:
       - "5050:80"
     volumes:
       - pgadmin_data:/var/lib/pgadmin
     depends_on:
-      - postgres
+      postgres:
+        condition: service_healthy
     networks:
       - ticketing_network
 
-  # 4. Redis Insight (Redis Anahtar & Kilit İzleme Paneli)
   redis-insight:
     image: redis/redisinsight:latest
     container_name: ticketing_redisinsight
-    restart: always
+    restart: unless-stopped
     ports:
       - "5540:5540"
     volumes:
       - redisinsight_data:/data
     depends_on:
-      - redis
+      redis:
+        condition: service_healthy
     networks:
       - ticketing_network
 
-  # 5. Mailpit (Yerel SMTP ve E-posta Test Arayüzü)
   mailpit:
     image: axllent/mailpit:latest
     container_name: ticketing_mailpit
-    restart: always
+    restart: unless-stopped
     ports:
-      - "1025:1025" # SMTP Portu
-      - "8025:8025" # Web Arayüzü
+      - "1025:1025"
+      - "8025:8025"
     volumes:
       - mailpit_data:/data
+    networks:
+      - ticketing_network
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: ticketing_api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Development}
+      ConnectionStrings__DefaultConnection: Host=postgres;Port=5432;Database=${POSTGRES_DB:-ticketing_db};Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD:-postgres}
+      ConnectionStrings__Redis: redis:6379
+      JwtSettings__Secret: ${JWT_SECRET:-SuperSecretKeyForTicketingSystemAtLeast32Chars!}
+      EmailSettings__SmtpHost: mailpit
+      EmailSettings__SmtpPort: 1025
+    ports:
+      - "5291:8080"
     networks:
       - ticketing_network
 
