@@ -1,211 +1,555 @@
-import { useState } from 'react';
+import { useState, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from 'recharts';
-import { Download, PlusCircle } from 'lucide-react';
-import { eventsApi, reportsApi } from '../api/endpoints';
+  CalendarPlus,
+  CheckCircle2,
+  Clock,
+  ExternalLink,
+  PlusCircle,
+  Send,
+  Ticket,
+  TrendingUp,
+  XCircle,
+} from 'lucide-react';
+import { eventsApi, reportsApi, venuesApi } from '../api/endpoints';
 import { extractProblemMessage } from '../api/client';
 import { ErrorState, PageSkeleton } from '../components/States';
 
+function formatMoney(v: number) {
+  return new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY' }).format(v);
+}
+
 export default function OrganizerDashboardPage() {
   const queryClient = useQueryClient();
+  const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+
+  // Yeni Etkinlik Formu
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [category, setCategory] = useState('Konser');
   const [durationMinutes, setDurationMinutes] = useState(120);
   const [minimumAge, setMinimumAge] = useState(0);
-  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [posterUrl, setPosterUrl] = useState('');
 
-  const { data, isLoading, isError, error, refetch } = useQuery({
-    queryKey: ['reports', 'organizer-dashboard'],
+  // Seans Ekleme için seçilen etkinlik & mekân/salon
+  const [selectedEventId, setSelectedEventId] = useState<string>('');
+  const [selectedVenueId, setSelectedVenueId] = useState<string>('');
+  const [hallId, setHallId] = useState<string>('');
+  const [startTime, setStartTime] = useState('');
+  const [endTime, setEndTime] = useState('');
+  const [basePrice, setBasePrice] = useState(350);
+
+  const dashboardQuery = useQuery({
+    queryKey: ['organizer-dashboard'],
     queryFn: reportsApi.organizerDashboard,
   });
+
+  const eventsQuery = useQuery({
+    queryKey: ['organizer-events'],
+    queryFn: () => eventsApi.list({ pageNumber: 1, pageSize: 50 }),
+  });
+
+  const selectedEventDetailQuery = useQuery({
+    queryKey: ['organizer-event-detail', selectedEventId],
+    queryFn: () => eventsApi.getById(selectedEventId),
+    enabled: Boolean(selectedEventId),
+  });
+
+  const venuesQuery = useQuery({
+    queryKey: ['venues-list'],
+    queryFn: venuesApi.list,
+  });
+
+  const venueDetailQuery = useQuery({
+    queryKey: ['venue-detail', selectedVenueId],
+    queryFn: () => venuesApi.getById(selectedVenueId),
+    enabled: Boolean(selectedVenueId),
+  });
+
+  const refreshAll = () => {
+    queryClient.invalidateQueries({ queryKey: ['organizer-dashboard'] });
+    queryClient.invalidateQueries({ queryKey: ['organizer-events'] });
+    queryClient.invalidateQueries({ queryKey: ['events'] });
+    if (selectedEventId) {
+      queryClient.invalidateQueries({ queryKey: ['organizer-event-detail', selectedEventId] });
+    }
+  };
 
   const createEventMutation = useMutation({
     mutationFn: () =>
       eventsApi.create({
-        title,
-        description,
-        category,
-        durationMinutes,
-        minimumAge,
+        title: title.trim(),
+        description: description.trim(),
+        category: category.trim(),
+        durationMinutes: Number(durationMinutes),
+        minimumAge: Number(minimumAge),
+        posterUrl: posterUrl.trim() || null,
       }),
     onSuccess: (created) => {
+      setFeedback({ type: 'ok', text: `"${created.title}" taslak olarak oluşturuldu. Şimdi sağdan seans ekleyip yayına alabilirsiniz.` });
+      setSelectedEventId(created.id);
       setTitle('');
       setDescription('');
-      setStatusMessage(`"${created.title}" taslak olarak oluşturuldu.`);
-      queryClient.invalidateQueries({ queryKey: ['reports', 'organizer-dashboard'] });
-      queryClient.invalidateQueries({ queryKey: ['events'] });
+      setPosterUrl('');
+      refreshAll();
     },
-    onError: (err) => setStatusMessage(extractProblemMessage(err)),
+    onError: (err) => setFeedback({ type: 'err', text: extractProblemMessage(err) }),
   });
 
-  const exportMutation = useMutation({
-    mutationFn: (format: 'csv' | 'excel' | 'pdf') =>
-      reportsApi.exportReport('sales-summary', format),
+  const createSessionMutation = useMutation({
+    mutationFn: () =>
+      eventsApi.createSession(selectedEventId, {
+        hallId,
+        startTime: new Date(startTime).toISOString(),
+        endTime: new Date(endTime).toISOString(),
+        basePrice: Number(basePrice),
+      }),
     onSuccess: () => {
-      setStatusMessage('Rapor dışa aktarım işi kuyruğa alındı. Hazır olduğunda bildirim alacaksınız.');
+      setFeedback({ type: 'ok', text: 'Seans başarıyla eklendi! Etkinlik hâlâ taslaksa "Yayına Al" butonuna tıklayabilirsiniz.' });
+      setStartTime('');
+      setEndTime('');
+      refreshAll();
     },
-    onError: (err) => setStatusMessage(extractProblemMessage(err)),
+    onError: (err) => setFeedback({ type: 'err', text: extractProblemMessage(err) }),
   });
 
-  if (isLoading) return <PageSkeleton />;
-  if (isError || !data) {
+  const publishMutation = useMutation({
+    mutationFn: (id: string) => eventsApi.publish(id),
+    onSuccess: () => {
+      setFeedback({ type: 'ok', text: 'Etkinlik yayına alındı ve ana sayfada görünür oldu.' });
+      refreshAll();
+    },
+    onError: (err) => setFeedback({ type: 'err', text: extractProblemMessage(err) }),
+  });
+
+  const cancelMutation = useMutation({
+    mutationFn: (id: string) => eventsApi.cancel(id),
+    onSuccess: () => {
+      setFeedback({ type: 'ok', text: 'Etkinlik iptal edildi.' });
+      refreshAll();
+    },
+    onError: (err) => setFeedback({ type: 'err', text: extractProblemMessage(err) }),
+  });
+
+  const handleCreateEvent = (e: FormEvent) => {
+    e.preventDefault();
+    setFeedback(null);
+    createEventMutation.mutate();
+  };
+
+  const handleCreateSession = (e: FormEvent) => {
+    e.preventDefault();
+    setFeedback(null);
+    if (!selectedEventId || !hallId || !startTime || !endTime) {
+      setFeedback({ type: 'err', text: 'Lütfen etkinlik, salon, başlangıç ve bitiş tarihlerini eksiksiz doldurun.' });
+      return;
+    }
+    createSessionMutation.mutate();
+  };
+
+  if (dashboardQuery.isLoading || eventsQuery.isLoading) return <PageSkeleton />;
+  if (dashboardQuery.isError) {
     return (
       <ErrorState
-        message={extractProblemMessage(error, 'Organizatör paneli yüklenemedi.')}
-        onRetry={() => refetch()}
+        message={extractProblemMessage(dashboardQuery.error)}
+        onRetry={() => dashboardQuery.refetch()}
       />
     );
   }
 
+  const dash = dashboardQuery.data;
+  const events = eventsQuery.data?.items ?? [];
+  const venues = venuesQuery.data ?? [];
+  const halls = venueDetailQuery.data?.halls ?? [];
+
   return (
-    <div className="space-y-8">
+    <div className="space-y-8 pb-12">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Organizatör Paneli</h1>
-          <p className="text-sm text-slate-500">Satış metrikleri, doluluk oranları ve etkinlik yönetimi</p>
-        </div>
-        <div className="flex gap-2">
-          {(['csv', 'excel', 'pdf'] as const).map((fmt) => (
-            <button
-              key={fmt}
-              type="button"
-              onClick={() => exportMutation.mutate(fmt)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold uppercase text-slate-700 hover:bg-slate-50"
-            >
-              <Download className="h-3.5 w-3.5" />
-              {fmt}
-            </button>
-          ))}
+          <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">
+            Organizatör Paneli
+          </h1>
+          <p className="text-sm text-slate-500">
+            Etkinlik oluşturun, mekân/salon seçerek seans tanımlayın ve tek tıkla yayına alın.
+          </p>
         </div>
       </div>
 
-      {statusMessage && (
-        <div className="rounded-xl border border-indigo-200 bg-indigo-50 p-3 text-sm text-indigo-800">
-          {statusMessage}
+      {feedback && (
+        <div
+          className={`flex items-center gap-2.5 rounded-2xl border px-4 py-3 text-sm font-medium ${
+            feedback.type === 'ok'
+              ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+              : 'border-rose-200 bg-rose-50 text-rose-800'
+          }`}
+        >
+          {feedback.type === 'ok' ? (
+            <CheckCircle2 className="h-4 w-4 shrink-0" />
+          ) : (
+            <XCircle className="h-4 w-4 shrink-0" />
+          )}
+          <span>{feedback.text}</span>
         </div>
       )}
 
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <StatCard label="Toplam Etkinlik" value={String(data.totalEvents)} />
-        <StatCard label="Yayındaki Etkinlik" value={String(data.publishedEvents)} />
-        <StatCard label="Satılan Bilet" value={String(data.totalTicketsSold)} />
-        <StatCard
-          label="Toplam Gelir"
-          value={data.totalRevenue.toLocaleString('tr-TR', { style: 'currency', currency: 'TRY' })}
-        />
-      </div>
-
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-          <h2 className="mb-4 text-base font-bold text-slate-900">Etkinlik Bazlı Gelir</h2>
-          <div className="h-64">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={data.revenueByEvent}>
-                <CartesianGrid strokeDasharray="3 3" />
-                <XAxis dataKey="eventTitle" tick={{ fontSize: 11 }} />
-                <YAxis tick={{ fontSize: 11 }} />
-                <Tooltip />
-                <Bar dataKey="totalRevenue" name="Gelir (TRY)" fill="#4f46e5" radius={[6, 6, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
+      {/* KPI Kartları */}
+      {dash && (
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs">
+            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Toplam Etkinlik</p>
+            <p className="mt-2 text-2xl font-extrabold text-slate-900">{dash.totalEvents}</p>
+            <p className="mt-1 text-xs text-emerald-600">{dash.publishedEvents} yayında</p>
+          </div>
+          <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs">
+            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Satılan Bilet</p>
+            <p className="mt-2 text-2xl font-extrabold text-slate-900">{dash.totalTicketsSold}</p>
+            <p className="mt-1 text-xs text-slate-500">{dash.refundedTickets} iade</p>
+          </div>
+          <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs">
+            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Toplam Gelir</p>
+            <p className="mt-2 text-2xl font-extrabold text-indigo-600">{formatMoney(dash.totalRevenue)}</p>
+            <p className="mt-1 inline-flex items-center gap-1 text-xs text-slate-500">
+              <TrendingUp className="h-3.5 w-3.5" />
+              Ort. doluluk %{dash.averageOccupancyRate.toFixed(1)}
+            </p>
+          </div>
+          <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs">
+            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">En Çok Satan</p>
+            <p className="mt-2 truncate text-xl font-extrabold text-slate-900">
+              {dash.topSellingTicketType || '—'}
+            </p>
+            <p className="mt-1 text-xs text-slate-500">Bilet kategorisi</p>
           </div>
         </div>
+      )}
 
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-          <h2 className="mb-4 text-base font-bold text-slate-900">Bölüm Bazlı Doluluk (%)</h2>
-          <div className="h-64">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={data.categoryOccupancies}>
-                <CartesianGrid strokeDasharray="3 3" />
-                <XAxis dataKey="category" tick={{ fontSize: 12 }} />
-                <YAxis domain={[0, 100]} tick={{ fontSize: 11 }} />
-                <Tooltip />
-                <Bar dataKey="occupancyRate" name="Doluluk (%)" fill="#10b981" radius={[6, 6, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
-      </div>
-
-      <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-        <h2 className="mb-4 flex items-center gap-2 text-lg font-bold text-slate-900">
-          <PlusCircle className="h-5 w-5 text-indigo-600" />
-          Yeni Etkinlik Oluştur
-        </h2>
+      {/* Üst Formlar: Yeni Etkinlik + Seans Ekle */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        {/* Yeni Etkinlik Oluştur */}
         <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            createEventMutation.mutate();
-          }}
-          className="grid grid-cols-1 gap-4 sm:grid-cols-2"
+          onSubmit={handleCreateEvent}
+          className="space-y-4 rounded-3xl border border-slate-200/90 bg-white p-6 shadow-xs lg:col-span-6"
         >
-          <input
-            required
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            placeholder="Etkinlik Başlığı"
-            className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
-          />
-          <input
-            required
-            value={category}
-            onChange={(e) => setCategory(e.target.value)}
-            placeholder="Kategori (Konser, Tiyatro...)"
-            className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
-          />
-          <input
-            type="number"
-            min={15}
-            value={durationMinutes}
-            onChange={(e) => setDurationMinutes(Number(e.target.value))}
-            placeholder="Süre (dk)"
-            className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
-          />
-          <input
-            type="number"
-            min={0}
-            value={minimumAge}
-            onChange={(e) => setMinimumAge(Number(e.target.value))}
-            placeholder="Yaş Sınırı"
-            className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
-          />
-          <textarea
-            required
-            rows={3}
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            placeholder="Etkinlik açıklaması..."
-            className="rounded-lg border border-slate-300 px-3 py-2 text-sm sm:col-span-2"
-          />
-          <div className="sm:col-span-2">
-            <button
-              type="submit"
-              disabled={createEventMutation.isPending}
-              className="rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
-            >
-              {createEventMutation.isPending ? 'Oluşturuluyor...' : 'Taslak Etkinlik Oluştur'}
-            </button>
+          <div className="flex items-center gap-2">
+            <PlusCircle className="h-5 w-5 text-indigo-600" />
+            <h2 className="text-lg font-bold text-slate-900">1. Yeni Etkinlik Oluştur</h2>
           </div>
-        </form>
-      </section>
-    </div>
-  );
-}
 
-function StatCard({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-      <p className="text-xs font-medium text-slate-500">{label}</p>
-      <p className="mt-2 text-2xl font-extrabold text-slate-900">{value}</p>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="sm:col-span-2">
+              <label className="mb-1 block text-xs font-semibold text-slate-600">Etkinlik Başlığı</label>
+              <input
+                required
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder="Örn: Caz Gecesi 2026"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm outline-none focus:border-indigo-400 focus:bg-white"
+              />
+            </div>
+
+            <div className="sm:col-span-2">
+              <label className="mb-1 block text-xs font-semibold text-slate-600">Açıklama</label>
+              <textarea
+                required
+                rows={2}
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                placeholder="Etkinlik hakkında kısa bilgi..."
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm outline-none focus:border-indigo-400 focus:bg-white"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-600">Kategori</label>
+              <select
+                value={category}
+                onChange={(e) => setCategory(e.target.value)}
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm outline-none focus:border-indigo-400 focus:bg-white"
+              >
+                <option value="Konser">Konser</option>
+                <option value="Tiyatro">Tiyatro</option>
+                <option value="Festival">Festival</option>
+                <option value="StandUp">StandUp</option>
+                <option value="Spor">Spor</option>
+                <option value="Sinema">Sinema</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-600">Süre (Dakika)</label>
+              <input
+                type="number"
+                min={15}
+                required
+                value={durationMinutes}
+                onChange={(e) => setDurationMinutes(Number(e.target.value))}
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm outline-none focus:border-indigo-400 focus:bg-white"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-600">Minimum Yaş</label>
+              <input
+                type="number"
+                min={0}
+                value={minimumAge}
+                onChange={(e) => setMinimumAge(Number(e.target.value))}
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm outline-none focus:border-indigo-400 focus:bg-white"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-600">Afiş URL (Opsiyonel)</label>
+              <input
+                value={posterUrl}
+                onChange={(e) => setPosterUrl(e.target.value)}
+                placeholder="https://..."
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm outline-none focus:border-indigo-400 focus:bg-white"
+              />
+            </div>
+          </div>
+
+          <button
+            type="submit"
+            disabled={createEventMutation.isPending}
+            className="w-full rounded-xl bg-indigo-600 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-indigo-700 disabled:opacity-50"
+          >
+            {createEventMutation.isPending ? 'Oluşturuluyor...' : 'Taslak Etkinlik Oluştur'}
+          </button>
+        </form>
+
+        {/* Seçili Etkinliğe Seans Ekle */}
+        <form
+          onSubmit={handleCreateSession}
+          className="space-y-4 rounded-3xl border border-slate-200/90 bg-white p-6 shadow-xs lg:col-span-6"
+        >
+          <div className="flex items-center gap-2">
+            <CalendarPlus className="h-5 w-5 text-indigo-600" />
+            <h2 className="text-lg font-bold text-slate-900">2. Etkinliğe Seans Ekle</h2>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="sm:col-span-2">
+              <label className="mb-1 block text-xs font-semibold text-slate-600">Etkinlik Seç</label>
+              <select
+                required
+                value={selectedEventId}
+                onChange={(e) => setSelectedEventId(e.target.value)}
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm outline-none focus:border-indigo-400 focus:bg-white"
+              >
+                <option value="">-- Etkinlik seçiniz --</option>
+                {events.map((ev) => (
+                  <option key={ev.id} value={ev.id}>
+                    {ev.title} ({ev.status})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-600">Mekân</label>
+              <select
+                required
+                value={selectedVenueId}
+                onChange={(e) => {
+                  setSelectedVenueId(e.target.value);
+                  setHallId('');
+                }}
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm outline-none focus:border-indigo-400 focus:bg-white"
+              >
+                <option value="">-- Mekân seçiniz --</option>
+                {venues.map((v) => (
+                  <option key={v.id} value={v.id}>
+                    {v.name} ({v.city})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-600">Salon</label>
+              <select
+                required
+                disabled={!selectedVenueId}
+                value={hallId}
+                onChange={(e) => setHallId(e.target.value)}
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm outline-none focus:border-indigo-400 focus:bg-white disabled:opacity-50"
+              >
+                <option value="">
+                  {selectedVenueId
+                    ? halls.length > 0
+                      ? '-- Salon seçiniz --'
+                      : 'Bu mekânda salon yok (Admin Panelinden ekleyin)'
+                    : 'Önce mekân seçin'}
+                </option>
+                {halls.map((h) => (
+                  <option key={h.id} value={h.id}>
+                    {h.name} (Koltuk: {h.currentSeatCount}/{h.totalCapacity})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-600">Başlangıç Tarihi & Saati</label>
+              <input
+                type="datetime-local"
+                required
+                value={startTime}
+                onChange={(e) => setStartTime(e.target.value)}
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm outline-none focus:border-indigo-400 focus:bg-white"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-600">Bitiş Tarihi & Saati</label>
+              <input
+                type="datetime-local"
+                required
+                value={endTime}
+                onChange={(e) => setEndTime(e.target.value)}
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm outline-none focus:border-indigo-400 focus:bg-white"
+              />
+            </div>
+
+            <div className="sm:col-span-2">
+              <label className="mb-1 block text-xs font-semibold text-slate-600">Taban Bilet Fiyatı (₺)</label>
+              <input
+                type="number"
+                min={1}
+                step="0.01"
+                required
+                value={basePrice}
+                onChange={(e) => setBasePrice(Number(e.target.value))}
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm outline-none focus:border-indigo-400 focus:bg-white"
+              />
+            </div>
+          </div>
+
+          <button
+            type="submit"
+            disabled={createSessionMutation.isPending || !selectedEventId || !hallId}
+            className="w-full rounded-xl bg-emerald-600 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-emerald-700 disabled:opacity-50"
+          >
+            {createSessionMutation.isPending ? 'Seans Ekleniyor...' : 'Seansı Kaydet'}
+          </button>
+
+          {selectedEventDetailQuery.data && selectedEventDetailQuery.data.sessions.length > 0 && (
+            <div className="rounded-2xl bg-slate-50 p-3.5">
+              <p className="mb-2 text-xs font-bold text-slate-600">
+                Seçili Etkinliğin Mevcut Seansları ({selectedEventDetailQuery.data.sessions.length})
+              </p>
+              <div className="space-y-1.5">
+                {selectedEventDetailQuery.data.sessions.map((s) => (
+                  <div
+                    key={s.sessionId}
+                    className="flex items-center justify-between rounded-xl bg-white px-3 py-2 text-xs shadow-2xs"
+                  >
+                    <span className="font-medium text-slate-700">
+                      {s.venueName} / {s.hallName} •{' '}
+                      {new Date(s.startTime).toLocaleString('tr-TR', {
+                        dateStyle: 'short',
+                        timeStyle: 'short',
+                      })}
+                    </span>
+                    <span className="font-bold text-indigo-600">{formatMoney(s.basePrice)}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </form>
+      </div>
+
+      {/* Etkinlik Listesi & Yayınlama */}
+      <div className="rounded-3xl border border-slate-200/90 bg-white p-6 shadow-xs">
+        <h2 className="mb-4 text-lg font-bold text-slate-900">Etkinliklerim ve Durum Yönetimi</h2>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <thead>
+              <tr className="border-b border-slate-200 text-xs font-semibold uppercase text-slate-500">
+                <th className="py-3 pr-4">Etkinlik</th>
+                <th className="px-3 py-3">Kategori</th>
+                <th className="px-3 py-3">Seans</th>
+                <th className="px-3 py-3">Durum</th>
+                <th className="py-3 pl-3 text-right">İşlemler</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {events.map((ev) => (
+                <tr key={ev.id} className="hover:bg-slate-50/70">
+                  <td className="py-3.5 pr-4 font-semibold text-slate-900">
+                    <div className="flex items-center gap-2">
+                      <Ticket className="h-4 w-4 text-indigo-500" />
+                      <span>{ev.title}</span>
+                    </div>
+                  </td>
+                  <td className="px-3 py-3.5 text-slate-600">{ev.category}</td>
+                  <td className="px-3 py-3.5 text-slate-600">
+                    <span className="inline-flex items-center gap-1">
+                      <Clock className="h-3.5 w-3.5 text-slate-400" />
+                      {ev.sessionCount}
+                    </span>
+                  </td>
+                  <td className="px-3 py-3.5">
+                    <span
+                      className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                        ev.status === 'Published'
+                          ? 'bg-emerald-100 text-emerald-800'
+                          : ev.status === 'Draft'
+                            ? 'bg-amber-100 text-amber-800'
+                            : 'bg-rose-100 text-rose-800'
+                      }`}
+                    >
+                      {ev.status}
+                    </span>
+                  </td>
+                  <td className="py-3.5 pl-3 text-right">
+                    <div className="inline-flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedEventId(ev.id)}
+                        className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                      >
+                        Seans Ekle
+                      </button>
+                      {ev.status === 'Draft' && (
+                        <button
+                          type="button"
+                          disabled={publishMutation.isPending}
+                          onClick={() => publishMutation.mutate(ev.id)}
+                          className="inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
+                        >
+                          <Send className="h-3 w-3" />
+                          Yayına Al
+                        </button>
+                      )}
+                      {ev.status !== 'Cancelled' && (
+                        <button
+                          type="button"
+                          disabled={cancelMutation.isPending}
+                          onClick={() => cancelMutation.mutate(ev.id)}
+                          className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100 disabled:opacity-50"
+                        >
+                          İptal
+                        </button>
+                      )}
+                      <Link
+                        to={`/events/${ev.id}`}
+                        className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-200"
+                      >
+                        <ExternalLink className="h-3 w-3" />
+                        Gör
+                      </Link>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
     </div>
   );
 }

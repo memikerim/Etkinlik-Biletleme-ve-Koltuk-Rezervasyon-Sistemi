@@ -1,245 +1,357 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { Calendar, Clock, Filter, Search, Users } from 'lucide-react';
+import {
+  Calendar,
+  Clock,
+  Flame,
+  MapPin,
+  Music,
+  Search,
+  Sparkles,
+  Ticket,
+  Users,
+} from 'lucide-react';
 import { eventsApi } from '../api/endpoints';
+import { EmptyState, ErrorState, PageSkeleton } from '../components/States';
 import { extractProblemMessage } from '../api/client';
-import { CardSkeletonGrid, EmptyState, ErrorState } from '../components/States';
+import type { EventSummaryDto } from '../types/api';
+
+const CATEGORY_GRADIENTS: Record<string, string> = {
+  Konser: 'from-indigo-600 via-violet-600 to-purple-700',
+  Tiyatro: 'from-rose-600 via-pink-600 to-amber-600',
+  Festival: 'from-amber-500 via-orange-500 to-rose-600',
+  Spor: 'from-emerald-600 via-teal-600 to-cyan-700',
+  StandUp: 'from-fuchsia-600 via-purple-600 to-indigo-700',
+  Sinema: 'from-slate-700 via-slate-800 to-indigo-900',
+};
+
+function getGradient(category: string) {
+  return CATEGORY_GRADIENTS[category] ?? 'from-indigo-600 via-blue-600 to-violet-700';
+}
+
+function EventCard({ event, featured = false }: { event: EventSummaryDto; featured?: boolean }) {
+  return (
+    <Link
+      to={`/events/${event.id}`}
+      className="group flex flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm transition-all duration-200 hover:-translate-y-1 hover:border-indigo-200 hover:shadow-lg"
+    >
+      <div className={`relative h-48 w-full overflow-hidden bg-gradient-to-br ${getGradient(event.category)}`}>
+        {event.posterUrl ? (
+          <img
+            src={event.posterUrl}
+            alt={event.title}
+            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+            onError={(e) => {
+              e.currentTarget.style.display = 'none';
+            }}
+          />
+        ) : null}
+        <div className="absolute inset-0 bg-gradient-to-t from-slate-950/70 via-slate-950/15 to-transparent" />
+
+        <div className="absolute left-3.5 top-3.5 flex items-center gap-2">
+          <span className="rounded-full bg-white/95 px-3 py-1 text-xs font-semibold text-slate-800 shadow-sm backdrop-blur">
+            {event.category}
+          </span>
+          {featured && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-amber-400 px-2.5 py-1 text-xs font-semibold text-slate-900 shadow-sm">
+              <Flame className="h-3.5 w-3.5" />
+              Popüler
+            </span>
+          )}
+        </div>
+
+        <div className="absolute bottom-3.5 left-3.5 right-3.5 flex items-end justify-between text-white">
+          <div className="flex items-center gap-1.5 text-xs font-medium text-white/90">
+            <Calendar className="h-3.5 w-3.5" />
+            <span>{event.sessionCount} aktif seans</span>
+          </div>
+          {event.minimumAge > 0 && (
+            <span className="rounded-md bg-black/45 px-2 py-0.5 text-[11px] font-medium backdrop-blur">
+              +{event.minimumAge} Yaş
+            </span>
+          )}
+        </div>
+      </div>
+
+      <div className="flex flex-1 flex-col justify-between p-5">
+        <div>
+          <h3 className="line-clamp-2 text-lg font-bold tracking-tight text-slate-900 transition-colors group-hover:text-indigo-600">
+            {event.title}
+          </h3>
+          <div className="mt-3 flex flex-wrap items-center gap-3 text-xs text-slate-500">
+            <span className="inline-flex items-center gap-1">
+              <Clock className="h-3.5 w-3.5 text-slate-400" />
+              {event.durationMinutes} dk
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <Users className="h-3.5 w-3.5 text-slate-400" />
+              {event.minimumAge > 0 ? `${event.minimumAge}+ yaş sınırı` : 'Tüm yaşlar'}
+            </span>
+          </div>
+        </div>
+
+        <div className="mt-5 flex items-center justify-between border-t border-slate-100 pt-4">
+          <span className="text-xs font-medium text-emerald-700">Anlık Koltuk Seçimi</span>
+          <span className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-50 px-3.5 py-2 text-xs font-semibold text-indigo-700 transition-colors group-hover:bg-indigo-600 group-hover:text-white">
+            <Ticket className="h-3.5 w-3.5" />
+            Bilet Al
+          </span>
+        </div>
+      </div>
+    </Link>
+  );
+}
 
 export default function EventsPage() {
   const [search, setSearch] = useState('');
-  const [city, setCity] = useState('');
-  const [category, setCategory] = useState('');
-  const [sortBy, setSortBy] = useState('createdAt');
-  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('desc');
+  const [selectedCategory, setSelectedCategory] = useState('');
+  const [selectedCity, setSelectedCity] = useState('');
   const [pageNumber, setPageNumber] = useState(1);
 
-  const { data: categories = [] } = useQuery({
-    queryKey: ['events', 'categories'],
+  const categoriesQuery = useQuery({
+    queryKey: ['event-categories'],
     queryFn: eventsApi.getCategories,
   });
 
-  const { data: cities = [] } = useQuery({
-    queryKey: ['events', 'cities'],
+  const citiesQuery = useQuery({
+    queryKey: ['event-cities'],
     queryFn: eventsApi.getCities,
   });
 
-  const { data, isLoading, isError, error, refetch } = useQuery({
-    queryKey: ['events', { search, city, category, sortBy, sortDirection, pageNumber }],
+  const popularQuery = useQuery({
+    queryKey: ['popular-events'],
+    queryFn: () => eventsApi.getPopular(3),
+  });
+
+  const eventsQuery = useQuery({
+    queryKey: ['events', { search, selectedCategory, selectedCity, pageNumber }],
     queryFn: () =>
       eventsApi.list({
-        search: search || undefined,
-        city: city || undefined,
-        category: category || undefined,
-        sortBy,
-        sortDirection,
+        search: search.trim() || undefined,
+        category: selectedCategory || undefined,
+        city: selectedCity || undefined,
+        status: 'Published',
         pageNumber,
         pageSize: 9,
       }),
   });
 
-  const resetFilters = () => {
-    setSearch('');
-    setCity('');
-    setCategory('');
-    setSortBy('createdAt');
-    setSortDirection('desc');
-    setPageNumber(1);
-  };
+  const categories = categoriesQuery.data ?? [];
+  const cities = citiesQuery.data ?? [];
+  const popularEvents = popularQuery.data ?? [];
+  const hasActiveFilter = Boolean(search.trim() || selectedCategory || selectedCity);
 
   return (
-    <div className="space-y-6">
-      <section className="rounded-3xl bg-gradient-to-r from-indigo-600 to-violet-600 p-8 text-white shadow-sm">
-        <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl">
-          Etkinlikleri Keşfet &amp; Koltuğunu Seç
-        </h1>
-        <p className="mt-2 max-w-2xl text-sm text-indigo-100 sm:text-base">
-          Konser, tiyatro ve konferanslarda gerçek zamanlı koltuk durumu ile güvenli rezervasyon ve
-          anında QR bilet deneyimi.
-        </p>
-      </section>
+    <div className="space-y-10 pb-12">
+      {/* Hero Section */}
+      <section className="relative overflow-hidden rounded-3xl border border-indigo-100 bg-gradient-to-br from-white via-indigo-50/60 to-amber-50/50 p-6 shadow-sm sm:p-10">
+        <div className="pointer-events-none absolute -right-20 -top-20 h-64 w-64 rounded-full bg-indigo-200/35 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-24 left-1/3 h-64 w-64 rounded-full bg-amber-200/30 blur-3xl" />
 
-      <section
-        aria-label="Etkinlik filtreleri"
-        className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
-      >
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
-          <div className="relative lg:col-span-2">
-            <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-            <input
-              type="search"
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value);
-                setPageNumber(1);
-              }}
-              placeholder="Etkinlik ara (ör. konser, tiyatro)..."
-              aria-label="Etkinlik ara"
-              className="w-full rounded-lg border border-slate-300 py-2 pl-9 pr-3 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
-            />
+        <div className="relative z-10 mx-auto max-w-3xl text-center">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-indigo-200 bg-white/90 px-3.5 py-1 text-xs font-semibold text-indigo-700 shadow-xs">
+            <Sparkles className="h-3.5 w-3.5" />
+            Canlı Koltuk Seçimi & Anında QR Bilet
+          </span>
+          <h1 className="mt-4 text-3xl font-extrabold tracking-tight text-slate-900 sm:text-5xl">
+            Unutulmaz sahne deneyimini{' '}
+            <span className="text-indigo-600">yerinden seç</span>
+          </h1>
+          <p className="mx-auto mt-3 max-w-2xl text-sm text-slate-600 sm:text-base">
+            Konser, tiyatro, festival ve özel gösterilerde gerçek zamanlı koltuk haritasıyla
+            yerini saniyeler içinde ayırt.
+          </p>
+
+          {/* Search & Filter Bar */}
+          <div className="mt-7 grid grid-cols-1 gap-3 rounded-2xl border border-slate-200/90 bg-white p-2.5 shadow-md sm:grid-cols-12">
+            <div className="relative sm:col-span-6">
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  setPageNumber(1);
+                }}
+                aria-label="Etkinlik ara" placeholder="Etkinlik, sanatçı veya konser ara..."
+                className="w-full rounded-xl border border-transparent bg-slate-50 py-2.5 pl-10 pr-3 text-sm text-slate-900 outline-none transition focus:border-indigo-300 focus:bg-white"
+              />
+            </div>
+
+            <div className="relative sm:col-span-3">
+              <MapPin className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <select
+                value={selectedCity}
+                onChange={(e) => {
+                  setSelectedCity(e.target.value);
+                  setPageNumber(1);
+                }}
+                className="w-full appearance-none rounded-xl border border-transparent bg-slate-50 py-2.5 pl-9 pr-3 text-sm text-slate-700 outline-none transition focus:border-indigo-300 focus:bg-white"
+              >
+                <option value="">Tüm Şehirler</option>
+                {cities.map((city) => (
+                  <option key={city} value={city}>
+                    {city}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="relative sm:col-span-3">
+              <Music className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <select
+                value={selectedCategory}
+                onChange={(e) => {
+                  setSelectedCategory(e.target.value);
+                  setPageNumber(1);
+                }}
+                className="w-full appearance-none rounded-xl border border-transparent bg-slate-50 py-2.5 pl-9 pr-3 text-sm text-slate-700 outline-none transition focus:border-indigo-300 focus:bg-white"
+              >
+                <option value="">Tüm Kategoriler</option>
+                {categories.map((cat) => (
+                  <option key={cat} value={cat}>
+                    {cat}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
 
-          <select
-            value={city}
-            onChange={(e) => {
-              setCity(e.target.value);
-              setPageNumber(1);
-            }}
-            aria-label="Şehir filtresi"
-            className="rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
-          >
-            <option value="">Tüm Şehirler</option>
-            {cities.map((c) => (
-              <option key={c} value={c}>
-                {c}
-              </option>
-            ))}
-          </select>
-
-          <select
-            value={category}
-            onChange={(e) => {
-              setCategory(e.target.value);
-              setPageNumber(1);
-            }}
-            aria-label="Kategori filtresi"
-            className="rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
-          >
-            <option value="">Tüm Kategoriler</option>
-            {categories.map((cat) => (
-              <option key={cat} value={cat}>
-                {cat}
-              </option>
-            ))}
-          </select>
-
-          <div className="flex gap-2">
-            <select
-              value={`${sortBy}:${sortDirection}`}
-              onChange={(e) => {
-                const [field, dir] = e.target.value.split(':') as [string, 'asc' | 'desc'];
-                setSortBy(field);
-                setSortDirection(dir);
-                setPageNumber(1);
-              }}
-              aria-label="Sıralama"
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
-            >
-              <option value="createdAt:desc">En Yeni</option>
-              <option value="title:asc">İsim (A-Z)</option>
-              <option value="durationMinutes:asc">Süre (Artan)</option>
-            </select>
-            <button
-              type="button"
-              onClick={resetFilters}
-              title="Filtreleri temizle"
-              className="inline-flex items-center justify-center rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-600 hover:bg-slate-100"
-            >
-              <Filter className="h-4 w-4" />
-            </button>
-          </div>
+          {/* Quick Category Pills */}
+          {categories.length > 0 && (
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedCategory('');
+                  setPageNumber(1);
+                }}
+                className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                  selectedCategory === ''
+                    ? 'bg-indigo-600 text-white shadow-sm'
+                    : 'bg-white/90 text-slate-600 hover:bg-indigo-50 hover:text-indigo-700'
+                }`}
+              >
+                Tümü
+              </button>
+              {categories.map((cat) => (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => {
+                    setSelectedCategory(cat);
+                    setPageNumber(1);
+                  }}
+                  className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                    selectedCategory === cat
+                      ? 'bg-indigo-600 text-white shadow-sm'
+                      : 'bg-white/90 text-slate-600 hover:bg-indigo-50 hover:text-indigo-700'
+                  }`}
+                >
+                  {cat}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       </section>
 
-      {isLoading ? (
-        <CardSkeletonGrid count={6} />
-      ) : isError ? (
-        <ErrorState message={extractProblemMessage(error)} onRetry={() => refetch()} />
-      ) : !data || data.items.length === 0 ? (
-        <EmptyState
-          title="Uygun etkinlik bulunamadı"
-          description="Arama kriterlerinizi değiştirerek veya filtreleri sıfırlayarak tekrar deneyebilirsiniz."
-          action={
-            <button
-              type="button"
-              onClick={resetFilters}
-              className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700"
-            >
-              Filtreleri Sıfırla
-            </button>
-          }
-        />
-      ) : (
-        <>
-          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {data.items.map((ev) => (
-              <article
-                key={ev.id}
-                className="flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition hover:shadow-md"
-              >
-                <div className="relative h-44 bg-gradient-to-br from-indigo-100 via-violet-50 to-slate-100">
-                  {ev.posterUrl ? (
-                    <img
-                      src={ev.posterUrl}
-                      alt={ev.title}
-                      className="h-full w-full object-cover"
-                    />
-                  ) : (
-                    <div className="flex h-full items-center justify-center text-indigo-400">
-                      <Calendar className="h-12 w-12" />
-                    </div>
-                  )}
-                  <span className="absolute left-3 top-3 rounded-full bg-white/90 px-3 py-1 text-xs font-semibold text-indigo-700 shadow-sm">
-                    {ev.category}
-                  </span>
-                  <span className="absolute right-3 top-3 rounded-full bg-slate-900/75 px-2.5 py-1 text-xs font-medium text-white">
-                    {ev.status}
-                  </span>
-                </div>
-
-                <div className="flex flex-1 flex-col p-5">
-                  <h2 className="line-clamp-2 text-lg font-bold text-slate-900">{ev.title}</h2>
-                  <div className="mt-3 flex flex-wrap gap-3 text-xs text-slate-500">
-                    <span className="inline-flex items-center gap-1">
-                      <Clock className="h-3.5 w-3.5" />
-                      {ev.durationMinutes} dk
-                    </span>
-                    <span className="inline-flex items-center gap-1">
-                      <Users className="h-3.5 w-3.5" />
-                      {ev.minimumAge > 0 ? `${ev.minimumAge}+ Yaş` : 'Tüm Yaşlar'}
-                    </span>
-                    <span>{ev.sessionCount} Oturum</span>
-                  </div>
-
-                  <div className="mt-auto pt-5">
-                    <Link
-                      to={`/events/${ev.id}`}
-                      className="block w-full rounded-xl bg-indigo-600 py-2.5 text-center text-sm font-semibold text-white transition hover:bg-indigo-700"
-                    >
-                      İncele &amp; Bilet Al
-                    </Link>
-                  </div>
-                </div>
-              </article>
-            ))}
-          </div>
-
-          <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm">
-            <span className="text-slate-600">
-              Toplam <strong>{data.totalCount}</strong> etkinlik (Sayfa {data.pageNumber} /{' '}
-              {Math.max(data.totalPages, 1)})
-            </span>
-            <div className="flex gap-2">
-              <button
-                type="button"
-                disabled={!data.hasPreviousPage}
-                onClick={() => setPageNumber((p) => Math.max(1, p - 1))}
-                className="rounded-lg border border-slate-300 px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40"
-              >
-                Önceki
-              </button>
-              <button
-                type="button"
-                disabled={!data.hasNextPage}
-                onClick={() => setPageNumber((p) => p + 1)}
-                className="rounded-lg border border-slate-300 px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40"
-              >
-                Sonraki
-              </button>
+      {/* Popular Showcase */}
+      {!hasActiveFilter && popularEvents.length > 0 && (
+        <section className="space-y-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="flex items-center gap-2 text-xl font-bold text-slate-900">
+                <Flame className="h-5 w-5 text-amber-500" />
+                Öne Çıkan Etkinlikler
+              </h2>
+              <p className="text-sm text-slate-500">En çok ilgi gören yaklaşan etkinlikler</p>
             </div>
           </div>
-        </>
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
+            {popularEvents.map((ev) => (
+              <EventCard key={ev.id} event={ev} featured />
+            ))}
+          </div>
+        </section>
       )}
+
+      {/* All Events Grid */}
+      <section className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-xl font-bold text-slate-900">
+              {hasActiveFilter ? 'Filtrelenmiş Etkinlikler' : 'Tüm Etkinlikler'}
+            </h2>
+            {eventsQuery.data && (
+              <p className="text-sm text-slate-500">
+                Toplam {eventsQuery.data.totalCount} etkinlik listeleniyor
+              </p>
+            )}
+          </div>
+          {hasActiveFilter && (
+            <button
+              type="button"
+              onClick={() => {
+                setSearch('');
+                setSelectedCategory('');
+                setSelectedCity('');
+                setPageNumber(1);
+              }}
+              className="rounded-xl border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+            >
+              Filtreleri Temizle
+            </button>
+          )}
+        </div>
+
+        {eventsQuery.isLoading ? (
+          <PageSkeleton />
+        ) : eventsQuery.isError ? (
+          <ErrorState
+            message={extractProblemMessage(eventsQuery.error)}
+            onRetry={() => eventsQuery.refetch()}
+          />
+        ) : !eventsQuery.data || eventsQuery.data.items.length === 0 ? (
+          <EmptyState
+            title="Etkinlik bulunamadı"
+            description="Arama kriterlerinizi değiştirerek tekrar deneyebilirsiniz."
+          />
+        ) : (
+          <>
+            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+              {eventsQuery.data.items.map((event) => (
+                <EventCard key={event.id} event={event} />
+              ))}
+            </div>
+
+            {eventsQuery.data.totalPages > 1 && (
+              <div className="flex items-center justify-center gap-3 pt-4">
+                <button
+                  type="button"
+                  disabled={!eventsQuery.data.hasPreviousPage}
+                  onClick={() => setPageNumber((p) => Math.max(1, p - 1))}
+                  className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+                >
+                  Önceki
+                </button>
+                <span className="text-sm font-medium text-slate-600">
+                  Sayfa {eventsQuery.data.pageNumber} / {eventsQuery.data.totalPages}
+                </span>
+                <button
+                  type="button"
+                  disabled={!eventsQuery.data.hasNextPage}
+                  onClick={() => setPageNumber((p) => p + 1)}
+                  className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+                >
+                  Sonraki
+                </button>
+              </div>
+            )}
+          </>
+        )}
+      </section>
     </div>
   );
 }

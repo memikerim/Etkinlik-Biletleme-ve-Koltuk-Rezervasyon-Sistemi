@@ -1,6 +1,8 @@
 import { apiClient } from './client';
 import type {
   AdminDashboardDto,
+  AdminUserDto,
+  UserRole,
   AuthResponse,
   CreateEventRequest,
   CreateEventSessionRequest,
@@ -149,11 +151,13 @@ export const venuesApi = {
     apiClient.get<VenueDetailDto>(`/api/v1/venues/${id}`).then((r) => r.data),
   create: (payload: { name: string; city: string; address: string }) =>
     apiClient.post<VenueDto>('/api/v1/venues', payload).then((r) => r.data),
+  remove: (id: string) => apiClient.delete('/api/v1/venues/' + id),
   createHall: (venueId: string, payload: { name: string; totalCapacity: number }) =>
     apiClient.post<HallDto>(`/api/v1/venues/${venueId}/halls`, payload).then((r) => r.data),
 };
 
 export const hallsApi = {
+  remove: (id: string) => apiClient.delete('/api/v1/halls/' + id),
   getSeats: (hallId: string) =>
     apiClient.get<HallSeatDto[]>(`/api/v1/halls/${hallId}/seats`).then((r) => r.data),
   generateSeats: (
@@ -173,4 +177,15 @@ export const reportsApi = {
     apiClient.get<AdminDashboardDto>('/api/v1/reports/admin-dashboard').then((r) => r.data),
   exportReport: (reportType: string, format: 'csv' | 'excel' | 'pdf') =>
     apiClient.post('/api/v1/reports/export', { reportType, format }).then((r) => r.data),
+};
+
+export const adminUsersApi = {
+  list: (search?: string) =>
+    apiClient
+      .get<AdminUserDto[]>('/api/v1/admin/users', { params: search ? { search } : undefined })
+      .then((r) => r.data),
+  updateRole: (userId: string, role: UserRole) =>
+    apiClient
+      .patch<AdminUserDto>('/api/v1/admin/users/' + userId + '/role', { role })
+      .then((r) => r.data),
 };

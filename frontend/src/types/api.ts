@@ -371,3 +371,11 @@ export interface EventCancelledPayload {
   sessionId: string;
   occurredAt: string;
 }
+
+export interface AdminUserDto {
+  id: string;
+  email: string;
+  firstName: string;
+  lastName: string;
+  role: UserRole;
+}

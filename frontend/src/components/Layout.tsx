@@ -1,39 +1,50 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
   Bell,
   Calendar,
+  ChevronDown,
   Heart,
   LayoutDashboard,
   LogOut,
-  Menu,
   Shield,
   Ticket,
-  X,
+  User,
 } from 'lucide-react';
 import { authApi, notificationsApi } from '../api/endpoints';
 import { useAuthStore } from '../store/authStore';
 
 export function Layout() {
-  const [mobileOpen, setMobileOpen] = useState(false);
   const navigate = useNavigate();
   const { accessToken, refreshToken, email, role, clearAuth } = useAuthStore();
+  const isAuthenticated = Boolean(accessToken);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
 
-  const { data: unreadData } = useQuery({
-    queryKey: ['notifications', 'unread-count'],
+  const unreadQuery = useQuery({
+    queryKey: ['unread-notifications'],
     queryFn: notificationsApi.unreadCount,
-    enabled: Boolean(accessToken),
-    refetchInterval: 30000,
+    enabled: isAuthenticated,
+    refetchInterval: 60_000,
   });
 
-  const handleLogout = async () => {
-    try {
-      if (accessToken) {
-        await authApi.logout(refreshToken);
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setMenuOpen(false);
       }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  const handleLogout = async () => {
+    setMenuOpen(false);
+    try {
+      await authApi.logout(refreshToken);
     } catch {
-      // Yerel oturumu her durumda temizle
+      // Yerel oturum her durumda temizlenir
     } finally {
       clearAuth();
       navigate('/login');
@@ -41,203 +52,175 @@ export function Layout() {
   };
 
   const navLinkClass = ({ isActive }: { isActive: boolean }) =>
-    `inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium transition ${
+    `relative px-1 py-1 text-sm font-medium transition-colors ${
       isActive
-        ? 'bg-indigo-50 text-indigo-700'
-        : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+        ? 'text-indigo-600 after:absolute after:-bottom-1 after:left-1/2 after:h-1 after:w-1 after:-translate-x-1/2 after:rounded-full after:bg-indigo-600'
+        : 'text-slate-600 hover:text-slate-900'
     }`;
 
+  const unreadCount = unreadQuery.data?.unreadCount ?? 0;
+
   return (
-    <div className="flex min-h-screen flex-col bg-slate-50">
-      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/90 backdrop-blur">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 sm:px-6 lg:px-8">
-          <Link to="/" className="flex items-center gap-2 text-lg font-bold text-indigo-600">
-            <Ticket className="h-6 w-6" />
+    <div className="flex min-h-screen flex-col bg-[#f8f7f4] text-slate-900">
+      <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/95 backdrop-blur">
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+          <Link to="/" className="flex items-center gap-2.5 text-lg font-extrabold tracking-tight text-indigo-600">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-xs">
+              <Ticket className="h-5 w-5" />
+            </span>
             <span>BiletlemeSistemi</span>
           </Link>
 
-          <nav className="hidden items-center gap-1 md:flex" aria-label="Ana menü">
+          <nav className="hidden items-center gap-7 md:flex">
             <NavLink to="/" end className={navLinkClass}>
-              <Calendar className="h-4 w-4" />
               Etkinlikler
             </NavLink>
-
-            {accessToken && (
+            {isAuthenticated && (
               <>
                 <NavLink to="/my-tickets" className={navLinkClass}>
-                  <Ticket className="h-4 w-4" />
                   Biletlerim
                 </NavLink>
                 <NavLink to="/my-reservations" className={navLinkClass}>
                   Rezervasyonlarım
                 </NavLink>
                 <NavLink to="/favorites" className={navLinkClass}>
-                  <Heart className="h-4 w-4" />
                   Favoriler
                 </NavLink>
-                {(role === 'Organizer' || role === 'Admin') && (
-                  <NavLink to="/organizer" className={navLinkClass}>
-                    <LayoutDashboard className="h-4 w-4" />
-                    Organizatör
-                  </NavLink>
-                )}
-                {role === 'Admin' && (
-                  <NavLink to="/admin" className={navLinkClass}>
-                    <Shield className="h-4 w-4" />
-                    Admin
-                  </NavLink>
-                )}
               </>
             )}
           </nav>
 
-          <div className="hidden items-center gap-3 md:flex">
-            {accessToken ? (
+          <div className="flex items-center gap-3">
+            {isAuthenticated ? (
               <>
                 <Link
                   to="/notifications"
                   aria-label="Bildirimler"
-                  className="relative rounded-lg p-2 text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                  className="relative flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 hover:text-indigo-600"
                 >
-                  <Bell className="h-5 w-5" />
-                  {(unreadData?.unreadCount ?? 0) > 0 && (
-                    <span className="absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1 text-xs font-bold text-white">
-                      {unreadData?.unreadCount}
+                  <Bell className="h-4 w-4" />
+                  {unreadCount > 0 && (
+                    <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white">
+                      {unreadCount > 9 ? '9+' : unreadCount}
                     </span>
                   )}
                 </Link>
-                <div className="text-right text-xs">
-                  <p className="font-semibold text-slate-800">{email}</p>
-                  <p className="text-slate-500">{role}</p>
+
+                <div className="relative" ref={menuRef}>
+                  <button
+                    type="button"
+                    onClick={() => setMenuOpen((prev) => !prev)}
+                    className="flex items-center gap-2.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-left transition hover:bg-slate-50"
+                  >
+                    <span className="flex h-7 w-7 items-center justify-center rounded-full bg-indigo-100 text-xs font-bold text-indigo-700">
+                      {(email?.[0] ?? 'K').toUpperCase()}
+                    </span>
+                    <div className="hidden sm:block">
+                      <p className="max-w-[150px] truncate text-xs font-semibold text-slate-800">
+                        {email}
+                      </p>
+                      <p className="text-[11px] font-medium text-slate-500">{role}</p>
+                    </div>
+                    <ChevronDown className="h-4 w-4 text-slate-400" />
+                  </button>
+
+                  {menuOpen && (
+                    <div className="absolute right-0 mt-2 w-60 overflow-hidden rounded-2xl border border-slate-200 bg-white py-1.5 shadow-xl">
+                      <div className="border-b border-slate-100 px-4 py-2.5 sm:hidden">
+                        <p className="truncate text-xs font-semibold text-slate-800">{email}</p>
+                        <p className="text-[11px] text-slate-500">{role}</p>
+                      </div>
+
+                      {(role === 'Organizer' || role === 'Admin') && (
+                        <Link
+                          to="/organizer"
+                          onClick={() => setMenuOpen(false)}
+                          className="flex items-center gap-2.5 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-indigo-50 hover:text-indigo-700"
+                        >
+                          <LayoutDashboard className="h-4 w-4 text-indigo-600" />
+                          Organizatör Paneli
+                        </Link>
+                      )}
+
+                      {role === 'Admin' && (
+                        <Link
+                          to="/admin"
+                          onClick={() => setMenuOpen(false)}
+                          className="flex items-center gap-2.5 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-indigo-50 hover:text-indigo-700"
+                        >
+                          <Shield className="h-4 w-4 text-indigo-600" />
+                          Admin Paneli
+                        </Link>
+                      )}
+
+                      <div className="my-1 border-t border-slate-100 md:hidden" />
+
+                      <Link
+                        to="/my-tickets"
+                        onClick={() => setMenuOpen(false)}
+                        className="flex items-center gap-2.5 px-4 py-2 text-sm text-slate-600 hover:bg-slate-50 md:hidden"
+                      >
+                        <Ticket className="h-4 w-4" />
+                        Biletlerim
+                      </Link>
+                      <Link
+                        to="/my-reservations"
+                        onClick={() => setMenuOpen(false)}
+                        className="flex items-center gap-2.5 px-4 py-2 text-sm text-slate-600 hover:bg-slate-50 md:hidden"
+                      >
+                        <Calendar className="h-4 w-4" />
+                        Rezervasyonlarım
+                      </Link>
+                      <Link
+                        to="/favorites"
+                        onClick={() => setMenuOpen(false)}
+                        className="flex items-center gap-2.5 px-4 py-2 text-sm text-slate-600 hover:bg-slate-50 md:hidden"
+                      >
+                        <Heart className="h-4 w-4" />
+                        Favoriler
+                      </Link>
+
+                      <div className="my-1 border-t border-slate-100" />
+
+                      <button
+                        type="button"
+                        onClick={handleLogout}
+                        className="flex w-full items-center gap-2.5 px-4 py-2.5 text-sm font-medium text-rose-600 hover:bg-rose-50"
+                      >
+                        <LogOut className="h-4 w-4" />
+                        Çıkış Yap
+                      </button>
+                    </div>
+                  )}
                 </div>
-                <button
-                  type="button"
-                  onClick={handleLogout}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-100"
-                >
-                  <LogOut className="h-4 w-4" />
-                  Çıkış
-                </button>
               </>
             ) : (
-              <>
+              <div className="flex items-center gap-2">
                 <Link
                   to="/login"
-                  className="rounded-lg px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
                 >
+                  <User className="h-4 w-4" />
                   Giriş Yap
                 </Link>
                 <Link
                   to="/register"
-                  className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700"
+                  className="rounded-xl bg-indigo-600 px-3.5 py-2 text-sm font-semibold text-white shadow-xs transition hover:bg-indigo-700"
                 >
                   Kayıt Ol
                 </Link>
-              </>
+              </div>
             )}
           </div>
-
-          <button
-            type="button"
-            className="rounded-lg p-2 text-slate-600 hover:bg-slate-100 md:hidden"
-            onClick={() => setMobileOpen((prev) => !prev)}
-            aria-label="Menüyü aç/kapat"
-          >
-            {mobileOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
-          </button>
         </div>
-
-        {mobileOpen && (
-          <div className="border-t border-slate-200 bg-white px-4 py-3 md:hidden">
-            <div className="flex flex-col gap-1">
-              <NavLink to="/" end className={navLinkClass} onClick={() => setMobileOpen(false)}>
-                Etkinlikler
-              </NavLink>
-              {accessToken ? (
-                <>
-                  <NavLink
-                    to="/my-tickets"
-                    className={navLinkClass}
-                    onClick={() => setMobileOpen(false)}
-                  >
-                    Biletlerim
-                  </NavLink>
-                  <NavLink
-                    to="/my-reservations"
-                    className={navLinkClass}
-                    onClick={() => setMobileOpen(false)}
-                  >
-                    Rezervasyonlarım
-                  </NavLink>
-                  <NavLink
-                    to="/favorites"
-                    className={navLinkClass}
-                    onClick={() => setMobileOpen(false)}
-                  >
-                    Favoriler
-                  </NavLink>
-                  <NavLink
-                    to="/notifications"
-                    className={navLinkClass}
-                    onClick={() => setMobileOpen(false)}
-                  >
-                    Bildirimler ({unreadData?.unreadCount ?? 0})
-                  </NavLink>
-                  {(role === 'Organizer' || role === 'Admin') && (
-                    <NavLink
-                      to="/organizer"
-                      className={navLinkClass}
-                      onClick={() => setMobileOpen(false)}
-                    >
-                      Organizatör Paneli
-                    </NavLink>
-                  )}
-                  {role === 'Admin' && (
-                    <NavLink
-                      to="/admin"
-                      className={navLinkClass}
-                      onClick={() => setMobileOpen(false)}
-                    >
-                      Admin Paneli
-                    </NavLink>
-                  )}
-                  <button
-                    type="button"
-                    onClick={handleLogout}
-                    className="mt-2 rounded-lg bg-slate-100 px-3 py-2 text-left text-sm font-medium text-red-600"
-                  >
-                    Çıkış Yap ({email})
-                  </button>
-                </>
-              ) : (
-                <div className="mt-2 flex gap-2">
-                  <Link
-                    to="/login"
-                    className="flex-1 rounded-lg border border-slate-200 px-3 py-2 text-center text-sm font-medium"
-                    onClick={() => setMobileOpen(false)}
-                  >
-                    Giriş Yap
-                  </Link>
-                  <Link
-                    to="/register"
-                    className="flex-1 rounded-lg bg-indigo-600 px-3 py-2 text-center text-sm font-medium text-white"
-                    onClick={() => setMobileOpen(false)}
-                  >
-                    Kayıt Ol
-                  </Link>
-                </div>
-              )}
-            </div>
-          </div>
-        )}
       </header>
 
-      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 lg:px-8">
+      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6 lg:px-8">
         <Outlet />
       </main>
 
-      <footer className="border-t border-slate-200 bg-white py-5 text-center text-xs text-slate-500">
-        Etkinlik, Biletleme ve Koltuk Rezervasyon Sistemi &copy; {new Date().getFullYear()}
+      <footer className="border-t border-slate-200/80 bg-white py-5 text-center text-xs text-slate-500">
+        Etkinlik, Biletleme ve Koltuk Rezervasyon Sistemi © 2026 • Tüm hakları saklıdır.
       </footer>
     </div>
   );
