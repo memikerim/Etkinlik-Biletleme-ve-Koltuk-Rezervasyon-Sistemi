@@ -25,6 +25,7 @@ using Ticketing.WebApi.HealthChecks;
 using Ticketing.WebApi.Hubs;
 using Ticketing.WebApi.Middlewares;
 using Ticketing.WebApi.Services;
+using Ticketing.WebApi.Swagger;
 
 Log.Logger = new LoggerConfiguration()
     .MinimumLevel.Information()
@@ -156,8 +157,31 @@ try
         c.SwaggerDoc("v1", new OpenApiInfo
         {
             Title = "Biletleme Sistemi API",
-            Version = "v1"
+            Version = "v1",
+            Description = """
+                Etkinlik, Biletleme ve Koltuk Rezervasyon Sistemi REST API (Onion Architecture + CQRS).
+
+                ### API Versiyonlama
+                Tüm uç noktalar URI tabanlı versiyonlama kullanır: `/api/v1/...`.
+
+                ### Kimlik Doğrulama & Yetkilendirme
+                - **Bearer JWT:** `Authorization: Bearer {accessToken}`
+                - **Roller / Policy'ler:** `Customer`, `OrganizerOnly` (Organizer + Admin), `AdminOnly`
+
+                ### Standartlar
+                - **Hata Modeli:** RFC 7807 `application/problem+json` (Problem Details)
+                - **Pagination:** `Items`, `PageNumber`, `PageSize`, `TotalCount`, `TotalPages`, `HasPreviousPage`, `HasNextPage`
+                - **Idempotency:** Rezervasyon ve ödeme uçlarında `Idempotency-Key` başlığı desteklenir.
+                - **İzlenebilirlik:** Her istekte `X-Correlation-ID` başlığı kabul edilir/döndürülür.
+                """
         });
+
+        c.OperationFilter<TicketingSwaggerOperationFilter>();
+
+        foreach (var xmlFile in Directory.GetFiles(AppContext.BaseDirectory, "Ticketing.*.xml"))
+        {
+            c.IncludeXmlComments(xmlFile, includeControllerXmlComments: true);
+        }
 
         c.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
         {
@@ -239,7 +263,7 @@ try
     if (app.Environment.IsDevelopment())
     {
         await DbSeeder.SeedAsync(app.Services);
-        app.UseSwagger(c => c.SerializeAsV2 = true);
+        app.UseSwagger();
         app.UseSwaggerUI(c =>
         {
             c.SwaggerEndpoint("./v1/swagger.json", "Biletleme Sistemi API v1");
@@ -319,5 +343,6 @@ finally
 
 
 public partial class Program { }
+
 
 
