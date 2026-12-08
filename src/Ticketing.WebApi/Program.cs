@@ -1,9 +1,9 @@
-﻿using Ticketing.WebApi.Hubs;
-using Ticketing.WebApi.Services;
-using System.Text;
+﻿using System.Text;
+using System.Threading.RateLimiting;
 using Hangfire;
 using Hangfire.PostgreSql;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 using Ticketing.Application.Abstractions;
@@ -13,15 +13,101 @@ using Ticketing.Infrastructure;
 using Ticketing.Infrastructure.Security;
 using Ticketing.Persistence;
 using Ticketing.Persistence.Seed;
+using Ticketing.WebApi.Hubs;
 using Ticketing.WebApi.Middlewares;
+using Ticketing.WebApi.Services;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// 1. Kestrel Request Size Limit (10 MB global)
+builder.WebHost.ConfigureKestrel(options =>
+{
+    options.Limits.MaxRequestBodySize = 10 * 1024 * 1024;
+});
 
 builder.Services.AddControllers();
 builder.Services.AddSignalR();
 builder.Services.AddScoped<ISeatRealtimeNotifier, SignalRSeatRealtimeNotifier>();
-builder.Services.AddEndpointsApiExplorer();
 
+// 2. CORS Yapılandırması
+const string corsPolicyName = "AllowFrontendApps";
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy(corsPolicyName, policy =>
+    {
+        policy.WithOrigins("http://localhost:3000", "http://localhost:5173")
+              .AllowAnyHeader()
+              .AllowAnyMethod()
+              .AllowCredentials();
+    });
+});
+
+// 3. ASP.NET Core 9 Rate Limiter
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.OnRejected = async (context, token) =>
+    {
+        context.HttpContext.Response.ContentType = "application/problem+json";
+        await context.HttpContext.Response.WriteAsJsonAsync(new
+        {
+            type = "https://tools.ietf.org/html/rfc6585#section-4",
+            title = "Too Many Requests",
+            status = StatusCodes.Status429TooManyRequests,
+            detail = "İstek limiti aşıldı. Lütfen bir süre sonra tekrar deneyin."
+        }, cancellationToken: token);
+    };
+
+    // Auth Policy: IP bazlı katı sınır (dakikada maks 5 istek)
+    options.AddPolicy("auth-policy", httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "anonymous",
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 5,
+                Window = TimeSpan.FromMinutes(1),
+                QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+                QueueLimit = 0
+            }));
+
+    // Reservation Policy: Kullanıcı / IP bazlı sınır (dakikada maks 10 istek)
+    options.AddPolicy("reservation-policy", httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: httpContext.User.Identity?.Name ?? httpContext.Connection.RemoteIpAddress?.ToString() ?? "anonymous",
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 10,
+                Window = TimeSpan.FromMinutes(1),
+                QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+                QueueLimit = 0
+            }));
+
+    // Payment Policy: Kullanıcı / IP bazlı sınır (dakikada maks 5 istek)
+    options.AddPolicy("payment-policy", httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: httpContext.User.Identity?.Name ?? httpContext.Connection.RemoteIpAddress?.ToString() ?? "anonymous",
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 5,
+                Window = TimeSpan.FromMinutes(1),
+                QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+                QueueLimit = 0
+            }));
+
+    // Search Policy: IP bazlı arama kotası (dakikada maks 30 istek)
+    options.AddPolicy("search-policy", httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "anonymous",
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 30,
+                Window = TimeSpan.FromMinutes(1),
+                QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+                QueueLimit = 0
+            }));
+});
+
+builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(c =>
 {
     c.SwaggerDoc("v1", new OpenApiInfo
@@ -67,7 +153,9 @@ builder.Services.AddHangfire(config => config
     .SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
     .UseSimpleAssemblyNameTypeSerializer()
     .UseRecommendedSerializerSettings()
-    .UsePostgreSqlStorage(options => options.UseNpgsqlConnection(connectionString)));
+    .UsePostgreSqlStorage(
+        options => options.UseNpgsqlConnection(connectionString),
+        new PostgreSqlStorageOptions { QueuePollInterval = TimeSpan.FromSeconds(2) }));
 
 builder.Services.AddHangfireServer();
 
@@ -104,6 +192,10 @@ builder.Services.AddAuthorization(options =>
 var app = builder.Build();
 
 app.UseMiddleware<ExceptionHandlingMiddleware>();
+app.UseMiddleware<SecurityHeadersMiddleware>();
+
+app.UseCors(corsPolicyName);
+app.UseRateLimiter();
 
 if (app.Environment.IsDevelopment())
 {
@@ -118,6 +210,7 @@ if (app.Environment.IsDevelopment())
 
 app.UseAuthentication();
 app.UseAuthorization();
+
 app.MapControllers();
 app.MapHub<SeatHub>("/hubs/seats");
 
@@ -143,4 +236,3 @@ recurringJobs.AddOrUpdate<IDailySalesSummaryJob>(
     Cron.Daily);
 
 app.Run();
-

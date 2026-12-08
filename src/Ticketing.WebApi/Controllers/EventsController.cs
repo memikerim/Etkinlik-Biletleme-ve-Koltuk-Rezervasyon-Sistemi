@@ -1,6 +1,7 @@
 ﻿using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Ticketing.Application.Common.Models;
 using Ticketing.Application.Common.Security;
 using Ticketing.Application.Features.Events.Commands.CancelEvent;
@@ -31,6 +32,7 @@ public class EventsController : BaseApiController
     }
 
     [HttpGet]
+        [EnableRateLimiting("search-policy")]
     public async Task<ActionResult<PagedResult<EventSummaryDto>>> GetEvents(
         [FromQuery] string? search,
         [FromQuery] string? city,
@@ -214,3 +216,4 @@ public class EventsController : BaseApiController
         return result.IsSuccess ? Ok(result.Value) : HandleFailure(result);
     }
 }
+

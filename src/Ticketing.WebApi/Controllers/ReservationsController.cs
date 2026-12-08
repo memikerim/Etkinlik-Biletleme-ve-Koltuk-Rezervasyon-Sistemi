@@ -1,6 +1,7 @@
 ﻿using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Ticketing.Application.Features.Reservations.Commands.CancelReservation;
 using Ticketing.Application.Features.Reservations.Commands.CreateReservation;
 using Ticketing.Application.Features.Reservations.Commands.ExtendReservation;
@@ -22,6 +23,7 @@ public class ReservationsController : BaseApiController
     }
 
     [HttpPost]
+        [EnableRateLimiting("reservation-policy")]
     public async Task<ActionResult<ReservationResponse>> CreateReservation(
         [FromBody] CreateReservationRequest request,
         [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey,
@@ -89,3 +91,4 @@ public class ReservationsController : BaseApiController
         return result.IsSuccess ? Ok(result.Value) : HandleFailure(result);
     }
 }
+

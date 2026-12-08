@@ -1,6 +1,7 @@
 ﻿using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Ticketing.Application.Features.Payments.Commands.CompletePayment;
 using Ticketing.Application.Features.Payments.Commands.ConfirmPayment;
 using Ticketing.Application.Features.Payments.Commands.CreatePayment;
@@ -23,6 +24,7 @@ public class PaymentsController : BaseApiController
     }
 
     [HttpPost]
+        [EnableRateLimiting("payment-policy")]
     public async Task<ActionResult<PaymentDetailDto>> CreatePayment(
         [FromBody] CreatePaymentRequest request,
         [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey,
@@ -52,6 +54,7 @@ public class PaymentsController : BaseApiController
     }
 
     [HttpPost("{id:guid}/complete")]
+        [EnableRateLimiting("payment-policy")]
     public async Task<ActionResult<PaymentDetailDto>> CompletePayment(Guid id, CancellationToken cancellationToken)
     {
         var userId = GetCurrentUserId();
@@ -102,3 +105,4 @@ public class PaymentsController : BaseApiController
         return result.IsSuccess ? Ok(result.Value) : HandleFailure(result);
     }
 }
+

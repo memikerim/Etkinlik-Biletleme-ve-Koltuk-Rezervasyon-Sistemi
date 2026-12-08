@@ -1,6 +1,7 @@
 ﻿using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Ticketing.Application.Features.Auth.Commands.ChangePassword;
 using Ticketing.Application.Features.Auth.Commands.ForgotPassword;
 using Ticketing.Application.Features.Auth.Commands.Login;
@@ -15,6 +16,7 @@ using Ticketing.Application.Features.Auth.Queries.GetCurrentUser;
 namespace Ticketing.WebApi.Controllers;
 
 [Route("api/v1/auth")]
+[EnableRateLimiting("auth-policy")]
 public class AuthController : BaseApiController
 {
     private readonly ISender _sender;
@@ -129,3 +131,4 @@ public class AuthController : BaseApiController
         return result.IsSuccess ? NoContent() : HandleFailure(result);
     }
 }
+
