@@ -1,4 +1,5 @@
-﻿using Hangfire;
+﻿using Ticketing.Infrastructure.Observability;
+using Hangfire;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Ticketing.Application.Abstractions;
@@ -26,6 +27,7 @@ public sealed class ReservationExpirationJob : IReservationExpirationJob
     [DisableConcurrentExecution(timeoutInSeconds: 60)]
     public async Task ExpirePendingReservationsAsync(CancellationToken cancellationToken = default)
     {
+        using var activity = TicketingTelemetry.BackgroundJobs.StartActivity("ReservationExpirationJob.ExpirePendingReservations");
         var now = DateTime.UtcNow;
         var expired = await _context.Reservations
             .Include(r => r.Items)
@@ -65,3 +67,5 @@ public sealed class ReservationExpirationJob : IReservationExpirationJob
         _logger.LogInformation("{Count} adet süresi dolan rezervasyon Expired yapıldı ve SignalR/Outbox bildirimi gönderildi.", expired.Count);
     }
 }
+
+

@@ -1,4 +1,5 @@
-﻿using System.Globalization;
+﻿using Ticketing.Infrastructure.Observability;
+using System.Globalization;
 using System.Text;
 using Hangfire;
 using Microsoft.EntityFrameworkCore;
@@ -43,6 +44,7 @@ public sealed class ReportExportJob : IReportExportJob
         string reportType,
         CancellationToken cancellationToken = default)
     {
+        using var activity = TicketingTelemetry.BackgroundJobs.StartActivity("ReportExportJob.GenerateCsvReport");
         var exportDir = Path.Combine(AppContext.BaseDirectory, "exports");
         Directory.CreateDirectory(exportDir);
 
@@ -93,3 +95,5 @@ public sealed class ReportExportJob : IReportExportJob
         _logger.LogInformation("CSV raporu üretildi -> {FileName} ({RowCount} satır)", fileName, rows.Count);
     }
 }
+
+

@@ -1,4 +1,5 @@
-﻿using Ticketing.Infrastructure.Email;
+﻿using Ticketing.Infrastructure.Observability;
+using Ticketing.Infrastructure.Email;
 using Ticketing.Infrastructure.Caching;
 using Ticketing.Infrastructure.BackgroundJobs;
 using Ticketing.Infrastructure.Payments;
@@ -41,9 +42,12 @@ public static class DependencyInjection
         services.Configure<EmailSettings>(configuration.GetSection(EmailSettings.SectionName));
         services.AddScoped<IEmailService, SmtpEmailService>();
 
+        services.AddSingleton<ICorrelationIdAccessor, CorrelationIdAccessor>();
+
         return services;
     }
 }
+
 
 
 

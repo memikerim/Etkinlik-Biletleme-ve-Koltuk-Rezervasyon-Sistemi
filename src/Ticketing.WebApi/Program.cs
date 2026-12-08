@@ -1,238 +1,319 @@
 ﻿using System.Text;
+using System.Text.Json;
 using System.Threading.RateLimiting;
 using Hangfire;
 using Hangfire.PostgreSql;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
+using Npgsql;
+using OpenTelemetry.Resources;
+using OpenTelemetry.Trace;
+using Serilog;
 using Ticketing.Application.Abstractions;
+using Ticketing.Infrastructure.Observability;
 using Ticketing.Application.Common.Security;
 using Ticketing.Domain.Enums;
 using Ticketing.Infrastructure;
 using Ticketing.Infrastructure.Security;
 using Ticketing.Persistence;
 using Ticketing.Persistence.Seed;
+using Ticketing.WebApi.HealthChecks;
 using Ticketing.WebApi.Hubs;
 using Ticketing.WebApi.Middlewares;
 using Ticketing.WebApi.Services;
 
-var builder = WebApplication.CreateBuilder(args);
+Log.Logger = new LoggerConfiguration()
+    .MinimumLevel.Information()
+    .Enrich.FromLogContext()
+    .WriteTo.Console(outputTemplate: "[{Timestamp:HH:mm:ss} {Level:u3}] [{CorrelationId}] {Message:lj}{NewLine}{Exception}")
+    .WriteTo.File(
+        path: Path.Combine(AppContext.BaseDirectory, "logs", "ticketing-.log"),
+        rollingInterval: RollingInterval.Day,
+        retainedFileCountLimit: 14,
+        outputTemplate: "{Timestamp:yyyy-MM-dd HH:mm:ss.fff zzz} [{Level:u3}] [{CorrelationId}] {Message:lj}{NewLine}{Exception}")
+    .CreateLogger();
 
-// 1. Kestrel Request Size Limit (10 MB global)
-builder.WebHost.ConfigureKestrel(options =>
+try
 {
-    options.Limits.MaxRequestBodySize = 10 * 1024 * 1024;
-});
+    var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddControllers();
-builder.Services.AddSignalR();
-builder.Services.AddScoped<ISeatRealtimeNotifier, SignalRSeatRealtimeNotifier>();
+    builder.Host.UseSerilog();
 
-// 2. CORS Yapılandırması
-const string corsPolicyName = "AllowFrontendApps";
-builder.Services.AddCors(options =>
-{
-    options.AddPolicy(corsPolicyName, policy =>
+    // 1. Kestrel Request Size Limit (10 MB global)
+    builder.WebHost.ConfigureKestrel(options =>
     {
-        policy.WithOrigins("http://localhost:3000", "http://localhost:5173")
-              .AllowAnyHeader()
-              .AllowAnyMethod()
-              .AllowCredentials();
+        options.Limits.MaxRequestBodySize = 10 * 1024 * 1024;
     });
-});
 
-// 3. ASP.NET Core 9 Rate Limiter
-builder.Services.AddRateLimiter(options =>
-{
-    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-    options.OnRejected = async (context, token) =>
+    builder.Services.AddControllers();
+    builder.Services.AddSignalR();
+    builder.Services.AddScoped<ISeatRealtimeNotifier, SignalRSeatRealtimeNotifier>();
+
+    var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
+        ?? throw new InvalidOperationException("DefaultConnection bağlantı dizesi bulunamadı.");
+
+    builder.Services.AddPersistence(connectionString);
+    builder.Services.AddInfrastructure(builder.Configuration);
+
+    // 2. OpenTelemetry (HTTP + HttpClient + PostgreSQL + Redis + Background Jobs)
+    builder.Services.AddOpenTelemetry()
+        .ConfigureResource(resource => resource.AddService(TicketingTelemetry.ServiceName))
+        .WithTracing(tracing => tracing
+            .AddSource(TicketingTelemetry.BackgroundJobsSourceName)
+            .AddAspNetCoreInstrumentation(opt => opt.RecordException = true)
+            .AddHttpClientInstrumentation()
+            .AddSource("Npgsql")
+            .AddSource(TicketingTelemetry.RedisSourceName));
+
+    // 3. Health Checks (Database, Redis, Hangfire, Storage)
+    builder.Services.AddHealthChecks()
+        .AddCheck<DatabaseHealthCheck>("database", tags: ["ready"])
+        .AddCheck<RedisHealthCheck>("redis", tags: ["ready"])
+        .AddCheck<HangfireHealthCheck>("hangfire", tags: ["ready"])
+        .AddCheck<StorageHealthCheck>("storage", tags: ["ready"]);
+
+    // 4. CORS Yapılandırması
+    const string corsPolicyName = "AllowFrontendApps";
+    builder.Services.AddCors(options =>
     {
-        context.HttpContext.Response.ContentType = "application/problem+json";
-        await context.HttpContext.Response.WriteAsJsonAsync(new
+        options.AddPolicy(corsPolicyName, policy =>
         {
-            type = "https://tools.ietf.org/html/rfc6585#section-4",
-            title = "Too Many Requests",
-            status = StatusCodes.Status429TooManyRequests,
-            detail = "İstek limiti aşıldı. Lütfen bir süre sonra tekrar deneyin."
-        }, cancellationToken: token);
-    };
-
-    // Auth Policy: IP bazlı katı sınır (dakikada maks 5 istek)
-    options.AddPolicy("auth-policy", httpContext =>
-        RateLimitPartition.GetFixedWindowLimiter(
-            partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "anonymous",
-            factory: _ => new FixedWindowRateLimiterOptions
-            {
-                PermitLimit = 5,
-                Window = TimeSpan.FromMinutes(1),
-                QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
-                QueueLimit = 0
-            }));
-
-    // Reservation Policy: Kullanıcı / IP bazlı sınır (dakikada maks 10 istek)
-    options.AddPolicy("reservation-policy", httpContext =>
-        RateLimitPartition.GetFixedWindowLimiter(
-            partitionKey: httpContext.User.Identity?.Name ?? httpContext.Connection.RemoteIpAddress?.ToString() ?? "anonymous",
-            factory: _ => new FixedWindowRateLimiterOptions
-            {
-                PermitLimit = 10,
-                Window = TimeSpan.FromMinutes(1),
-                QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
-                QueueLimit = 0
-            }));
-
-    // Payment Policy: Kullanıcı / IP bazlı sınır (dakikada maks 5 istek)
-    options.AddPolicy("payment-policy", httpContext =>
-        RateLimitPartition.GetFixedWindowLimiter(
-            partitionKey: httpContext.User.Identity?.Name ?? httpContext.Connection.RemoteIpAddress?.ToString() ?? "anonymous",
-            factory: _ => new FixedWindowRateLimiterOptions
-            {
-                PermitLimit = 5,
-                Window = TimeSpan.FromMinutes(1),
-                QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
-                QueueLimit = 0
-            }));
-
-    // Search Policy: IP bazlı arama kotası (dakikada maks 30 istek)
-    options.AddPolicy("search-policy", httpContext =>
-        RateLimitPartition.GetFixedWindowLimiter(
-            partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "anonymous",
-            factory: _ => new FixedWindowRateLimiterOptions
-            {
-                PermitLimit = 30,
-                Window = TimeSpan.FromMinutes(1),
-                QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
-                QueueLimit = 0
-            }));
-});
-
-builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen(c =>
-{
-    c.SwaggerDoc("v1", new OpenApiInfo
-    {
-        Title = "Biletleme Sistemi API",
-        Version = "v1"
+            policy.WithOrigins("http://localhost:3000", "http://localhost:5173")
+                  .AllowAnyHeader()
+                  .AllowAnyMethod()
+                  .AllowCredentials();
+        });
     });
 
-    c.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
+    // 5. ASP.NET Core 9 Rate Limiter
+    builder.Services.AddRateLimiter(options =>
     {
-        Description = "JWT Authorization header using the Bearer scheme. Example: \"Bearer {token}\"",
-        Name = "Authorization",
-        In = ParameterLocation.Header,
-        Type = SecuritySchemeType.ApiKey,
-        Scheme = "Bearer"
-    });
-
-    c.AddSecurityRequirement(new OpenApiSecurityRequirement
-    {
+        options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+        options.OnRejected = async (context, token) =>
         {
-            new OpenApiSecurityScheme
+            context.HttpContext.Response.ContentType = "application/problem+json";
+            await context.HttpContext.Response.WriteAsJsonAsync(new
             {
-                Reference = new OpenApiReference
-                {
-                    Type = ReferenceType.SecurityScheme,
-                    Id = "Bearer"
-                }
-            },
-            Array.Empty<string>()
-        }
-    });
-});
-
-builder.Services.AddProblemDetails();
-
-var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
-    ?? throw new InvalidOperationException("DefaultConnection bağlantı dizesi bulunamadı.");
-
-builder.Services.AddPersistence(connectionString);
-builder.Services.AddInfrastructure(builder.Configuration);
-
-builder.Services.AddHangfire(config => config
-    .SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
-    .UseSimpleAssemblyNameTypeSerializer()
-    .UseRecommendedSerializerSettings()
-    .UsePostgreSqlStorage(
-        options => options.UseNpgsqlConnection(connectionString),
-        new PostgreSqlStorageOptions { QueuePollInterval = TimeSpan.FromSeconds(2) }));
-
-builder.Services.AddHangfireServer();
-
-var jwtSettings = builder.Configuration.GetSection(JwtSettings.SectionName).Get<JwtSettings>()
-    ?? throw new InvalidOperationException("JwtSettings yapılandırması bulunamadı.");
-
-builder.Services
-    .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
-    .AddJwtBearer(options =>
-    {
-        options.TokenValidationParameters = new TokenValidationParameters
-        {
-            ValidateIssuer = true,
-            ValidateAudience = true,
-            ValidateLifetime = true,
-            ValidateIssuerSigningKey = true,
-            ValidIssuer = jwtSettings.Issuer,
-            ValidAudience = jwtSettings.Audience,
-            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSettings.Secret))
+                type = "https://tools.ietf.org/html/rfc6585#section-4",
+                title = "Too Many Requests",
+                status = StatusCodes.Status429TooManyRequests,
+                detail = "İstek limiti aşıldı. Lütfen bir süre sonra tekrar deneyin."
+            }, cancellationToken: token);
         };
+
+        options.AddPolicy("auth-policy", httpContext =>
+            RateLimitPartition.GetFixedWindowLimiter(
+                partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "anonymous",
+                factory: _ => new FixedWindowRateLimiterOptions
+                {
+                    PermitLimit = 5,
+                    Window = TimeSpan.FromMinutes(1),
+                    QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+                    QueueLimit = 0
+                }));
+
+        options.AddPolicy("reservation-policy", httpContext =>
+            RateLimitPartition.GetFixedWindowLimiter(
+                partitionKey: httpContext.User.Identity?.Name ?? httpContext.Connection.RemoteIpAddress?.ToString() ?? "anonymous",
+                factory: _ => new FixedWindowRateLimiterOptions
+                {
+                    PermitLimit = 10,
+                    Window = TimeSpan.FromMinutes(1),
+                    QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+                    QueueLimit = 0
+                }));
+
+        options.AddPolicy("payment-policy", httpContext =>
+            RateLimitPartition.GetFixedWindowLimiter(
+                partitionKey: httpContext.User.Identity?.Name ?? httpContext.Connection.RemoteIpAddress?.ToString() ?? "anonymous",
+                factory: _ => new FixedWindowRateLimiterOptions
+                {
+                    PermitLimit = 5,
+                    Window = TimeSpan.FromMinutes(1),
+                    QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+                    QueueLimit = 0
+                }));
+
+        options.AddPolicy("search-policy", httpContext =>
+            RateLimitPartition.GetFixedWindowLimiter(
+                partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "anonymous",
+                factory: _ => new FixedWindowRateLimiterOptions
+                {
+                    PermitLimit = 30,
+                    Window = TimeSpan.FromMinutes(1),
+                    QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+                    QueueLimit = 0
+                }));
     });
 
-Ticketing.Application.DependencyInjection.AddApplication(builder.Services);
-
-builder.Services.AddAuthorization(options =>
-{
-    options.AddPolicy(Policies.AdminOnly, policy =>
-        policy.RequireRole(nameof(UserRole.Admin)));
-
-    options.AddPolicy(Policies.OrganizerOnly, policy =>
-        policy.RequireRole(nameof(UserRole.Organizer), nameof(UserRole.Admin)));
-});
-
-var app = builder.Build();
-
-app.UseMiddleware<ExceptionHandlingMiddleware>();
-app.UseMiddleware<SecurityHeadersMiddleware>();
-
-app.UseCors(corsPolicyName);
-app.UseRateLimiter();
-
-if (app.Environment.IsDevelopment())
-{
-    await DbSeeder.SeedAsync(app.Services);
-    app.UseSwagger(c => c.SerializeAsV2 = true);
-    app.UseSwaggerUI(c =>
+    builder.Services.AddEndpointsApiExplorer();
+    builder.Services.AddSwaggerGen(c =>
     {
-        c.SwaggerEndpoint("./v1/swagger.json", "Biletleme Sistemi API v1");
+        c.SwaggerDoc("v1", new OpenApiInfo
+        {
+            Title = "Biletleme Sistemi API",
+            Version = "v1"
+        });
+
+        c.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
+        {
+            Description = "JWT Authorization header using the Bearer scheme. Example: \"Bearer {token}\"",
+            Name = "Authorization",
+            In = ParameterLocation.Header,
+            Type = SecuritySchemeType.ApiKey,
+            Scheme = "Bearer"
+        });
+
+        c.AddSecurityRequirement(new OpenApiSecurityRequirement
+        {
+            {
+                new OpenApiSecurityScheme
+                {
+                    Reference = new OpenApiReference
+                    {
+                        Type = ReferenceType.SecurityScheme,
+                        Id = "Bearer"
+                    }
+                },
+                Array.Empty<string>()
+            }
+        });
     });
-    app.UseHangfireDashboard("/hangfire");
+
+    builder.Services.AddProblemDetails();
+
+    builder.Services.AddHangfire(config => config
+        .SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
+        .UseSimpleAssemblyNameTypeSerializer()
+        .UseRecommendedSerializerSettings()
+        .UsePostgreSqlStorage(
+            options => options.UseNpgsqlConnection(connectionString),
+            new PostgreSqlStorageOptions { QueuePollInterval = TimeSpan.FromSeconds(2) }));
+
+    builder.Services.AddHangfireServer();
+
+    var jwtSettings = builder.Configuration.GetSection(JwtSettings.SectionName).Get<JwtSettings>()
+        ?? throw new InvalidOperationException("JwtSettings yapılandırması bulunamadı.");
+
+    builder.Services
+        .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+        .AddJwtBearer(options =>
+        {
+            options.TokenValidationParameters = new TokenValidationParameters
+            {
+                ValidateIssuer = true,
+                ValidateAudience = true,
+                ValidateLifetime = true,
+                ValidateIssuerSigningKey = true,
+                ValidIssuer = jwtSettings.Issuer,
+                ValidAudience = jwtSettings.Audience,
+                IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSettings.Secret))
+            };
+        });
+
+    Ticketing.Application.DependencyInjection.AddApplication(builder.Services);
+
+    builder.Services.AddAuthorization(options =>
+    {
+        options.AddPolicy(Policies.AdminOnly, policy =>
+            policy.RequireRole(nameof(UserRole.Admin)));
+
+        options.AddPolicy(Policies.OrganizerOnly, policy =>
+            policy.RequireRole(nameof(UserRole.Organizer), nameof(UserRole.Admin)));
+    });
+
+    var app = builder.Build();
+
+    app.UseMiddleware<CorrelationIdMiddleware>();
+    app.UseSerilogRequestLogging();
+    app.UseMiddleware<ExceptionHandlingMiddleware>();
+    app.UseMiddleware<SecurityHeadersMiddleware>();
+
+    app.UseCors(corsPolicyName);
+    app.UseRateLimiter();
+
+    if (app.Environment.IsDevelopment())
+    {
+        await DbSeeder.SeedAsync(app.Services);
+        app.UseSwagger(c => c.SerializeAsV2 = true);
+        app.UseSwaggerUI(c =>
+        {
+            c.SwaggerEndpoint("./v1/swagger.json", "Biletleme Sistemi API v1");
+        });
+        app.UseHangfireDashboard("/hangfire");
+    }
+
+    app.UseAuthentication();
+    app.UseAuthorization();
+
+    static Task WriteHealthResponse(HttpContext ctx, HealthReport report)
+    {
+        ctx.Response.ContentType = "application/json; charset=utf-8";
+        var payload = new
+        {
+            status = report.Status.ToString(),
+            totalDurationMs = Math.Round(report.TotalDuration.TotalMilliseconds, 2),
+            checks = report.Entries.Select(e => new
+            {
+                name = e.Key,
+                status = e.Value.Status.ToString(),
+                description = e.Value.Description,
+                durationMs = Math.Round(e.Value.Duration.TotalMilliseconds, 2)
+            })
+        };
+        return ctx.Response.WriteAsync(JsonSerializer.Serialize(payload));
+    }
+
+    app.MapHealthChecks("/health", new HealthCheckOptions { ResponseWriter = WriteHealthResponse });
+    app.MapHealthChecks("/health/ready", new HealthCheckOptions
+    {
+        Predicate = check => check.Tags.Contains("ready"),
+        ResponseWriter = WriteHealthResponse
+    });
+    app.MapHealthChecks("/health/live", new HealthCheckOptions
+    {
+        Predicate = _ => false,
+        ResponseWriter = WriteHealthResponse
+    });
+
+    app.MapControllers();
+    app.MapHub<SeatHub>("/hubs/seats");
+
+    var recurringJobs = app.Services.GetRequiredService<IRecurringJobManager>();
+    recurringJobs.AddOrUpdate<IOutboxProcessor>(
+        "process-outbox-messages",
+        job => job.ProcessPendingMessagesAsync(CancellationToken.None),
+        Cron.Minutely);
+
+    recurringJobs.AddOrUpdate<IReservationExpirationJob>(
+        "expire-pending-reservations",
+        job => job.ExpirePendingReservationsAsync(CancellationToken.None),
+        Cron.Minutely);
+
+    recurringJobs.AddOrUpdate<IUpcomingEventReminderJob>(
+        "upcoming-event-reminders",
+        job => job.SendUpcomingRemindersAsync(CancellationToken.None),
+        Cron.Hourly);
+
+    recurringJobs.AddOrUpdate<IDailySalesSummaryJob>(
+        "daily-sales-summary",
+        job => job.GenerateDailySummaryAsync(CancellationToken.None),
+        Cron.Daily);
+
+    app.Run();
+}
+catch (Exception ex)
+{
+    Log.Fatal(ex, "Uygulama beklenmeyen bir hata nedeniyle sonlandı.");
+}
+finally
+{
+    Log.CloseAndFlush();
 }
 
-app.UseAuthentication();
-app.UseAuthorization();
 
-app.MapControllers();
-app.MapHub<SeatHub>("/hubs/seats");
 
-var recurringJobs = app.Services.GetRequiredService<IRecurringJobManager>();
-recurringJobs.AddOrUpdate<IOutboxProcessor>(
-    "process-outbox-messages",
-    job => job.ProcessPendingMessagesAsync(CancellationToken.None),
-    Cron.Minutely);
-
-recurringJobs.AddOrUpdate<IReservationExpirationJob>(
-    "expire-pending-reservations",
-    job => job.ExpirePendingReservationsAsync(CancellationToken.None),
-    Cron.Minutely);
-
-recurringJobs.AddOrUpdate<IUpcomingEventReminderJob>(
-    "upcoming-event-reminders",
-    job => job.SendUpcomingRemindersAsync(CancellationToken.None),
-    Cron.Hourly);
-
-recurringJobs.AddOrUpdate<IDailySalesSummaryJob>(
-    "daily-sales-summary",
-    job => job.GenerateDailySummaryAsync(CancellationToken.None),
-    Cron.Daily);
-
-app.Run();

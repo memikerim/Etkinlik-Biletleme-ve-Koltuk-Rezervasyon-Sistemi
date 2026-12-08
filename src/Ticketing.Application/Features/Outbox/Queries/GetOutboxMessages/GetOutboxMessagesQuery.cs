@@ -37,6 +37,7 @@ public sealed class GetOutboxMessagesQueryHandler
                 m.Id,
                 m.Type,
                 m.Payload,
+                m.CorrelationId,
                 m.CreatedAt,
                 m.ProcessedAt,
                 m.RetryCount,
@@ -46,3 +47,4 @@ public sealed class GetOutboxMessagesQueryHandler
         return Result.Success(items);
     }
 }
+

@@ -1,4 +1,5 @@
-﻿using Hangfire;
+﻿using Ticketing.Infrastructure.Observability;
+using Hangfire;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Ticketing.Application.Abstractions;
@@ -21,6 +22,7 @@ public sealed class DailySalesSummaryJob : IDailySalesSummaryJob
     [DisableConcurrentExecution(timeoutInSeconds: 120)]
     public async Task GenerateDailySummaryAsync(CancellationToken cancellationToken = default)
     {
+        using var activity = TicketingTelemetry.BackgroundJobs.StartActivity("DailySalesSummaryJob.GenerateDailySummary");
         var dayStart = DateTime.UtcNow.Date.AddDays(-1);
         var dayEnd = DateTime.UtcNow.Date;
 
@@ -47,3 +49,5 @@ public sealed class DailySalesSummaryJob : IDailySalesSummaryJob
             dayStart.ToString("yyyy-MM-dd"), payments.Count, totalTickets, totalRevenue);
     }
 }
+
+

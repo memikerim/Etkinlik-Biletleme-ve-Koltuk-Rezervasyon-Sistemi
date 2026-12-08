@@ -2,6 +2,7 @@
 using Microsoft.Extensions.Logging;
 using StackExchange.Redis;
 using Ticketing.Application.Abstractions;
+using Ticketing.Infrastructure.Observability;
 
 namespace Ticketing.Infrastructure.Caching;
 
@@ -22,6 +23,10 @@ public sealed class RedisCacheService : ICacheService
 
     public async Task<T?> GetAsync<T>(string key, CancellationToken cancellationToken = default)
     {
+        using var activity = TicketingTelemetry.Redis.StartActivity("Redis.Get");
+        activity?.SetTag("db.system", "redis");
+        activity?.SetTag("cache.key", key);
+
         try
         {
             if (!_redis.IsConnected)
@@ -29,6 +34,8 @@ public sealed class RedisCacheService : ICacheService
 
             var db = _redis.GetDatabase();
             var value = await db.StringGetAsync(key);
+            activity?.SetTag("cache.hit", value.HasValue);
+
             if (!value.HasValue)
                 return default;
 
@@ -43,6 +50,10 @@ public sealed class RedisCacheService : ICacheService
 
     public async Task SetAsync<T>(string key, T value, TimeSpan expiration, CancellationToken cancellationToken = default)
     {
+        using var activity = TicketingTelemetry.Redis.StartActivity("Redis.Set");
+        activity?.SetTag("db.system", "redis");
+        activity?.SetTag("cache.key", key);
+
         try
         {
             if (!_redis.IsConnected)
@@ -60,6 +71,10 @@ public sealed class RedisCacheService : ICacheService
 
     public async Task RemoveAsync(string key, CancellationToken cancellationToken = default)
     {
+        using var activity = TicketingTelemetry.Redis.StartActivity("Redis.Remove");
+        activity?.SetTag("db.system", "redis");
+        activity?.SetTag("cache.key", key);
+
         try
         {
             if (!_redis.IsConnected)

@@ -1,4 +1,5 @@
-﻿using Hangfire;
+﻿using Ticketing.Infrastructure.Observability;
+using Hangfire;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Ticketing.Application.Abstractions;
@@ -21,6 +22,7 @@ public sealed class UpcomingEventReminderJob : IUpcomingEventReminderJob
     [DisableConcurrentExecution(timeoutInSeconds: 120)]
     public async Task SendUpcomingRemindersAsync(CancellationToken cancellationToken = default)
     {
+        using var activity = TicketingTelemetry.BackgroundJobs.StartActivity("UpcomingEventReminderJob.SendUpcomingReminders");
         var now = DateTime.UtcNow;
         var next24Hours = now.AddHours(24);
 
@@ -68,3 +70,5 @@ public sealed class UpcomingEventReminderJob : IUpcomingEventReminderJob
         }
     }
 }
+
+

@@ -1,4 +1,5 @@
-﻿using System.Text.Json;
+﻿using Ticketing.Infrastructure.Observability;
+using System.Text.Json;
 using Hangfire;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -31,6 +32,7 @@ public sealed class OutboxProcessorJob : IOutboxProcessor
     [DisableConcurrentExecution(timeoutInSeconds: 60)]
     public async Task<int> ProcessPendingMessagesAsync(CancellationToken cancellationToken = default)
     {
+        using var activity = TicketingTelemetry.BackgroundJobs.StartActivity("OutboxProcessorJob.ProcessPendingMessages");
         var messages = await _context.OutboxMessages
             .Where(m => m.ProcessedAt == null && m.RetryCount < MaxRetryCount)
             .OrderBy(m => m.CreatedAt)
@@ -49,6 +51,13 @@ public sealed class OutboxProcessorJob : IOutboxProcessor
                 if (message.Type.Equals("SimulateFailure", StringComparison.OrdinalIgnoreCase))
                     throw new InvalidOperationException("Simüle edilmiş outbox işleme hatası.");
 
+                using var msgActivity = TicketingTelemetry.BackgroundJobs.StartActivity($"Outbox.{message.Type}");
+                msgActivity?.SetTag("outbox.id", message.Id.ToString());
+                msgActivity?.SetTag("correlation.id", message.CorrelationId ?? "none");
+                using var logScope = _logger.BeginScope(new Dictionary<string, object>
+                {
+                    ["CorrelationId"] = message.CorrelationId ?? $"job-{Guid.NewGuid():N}"
+                });
                 await DispatchMessageAsync(message, cancellationToken);
 
                 message.ProcessedAt = DateTime.UtcNow;
@@ -226,3 +235,5 @@ public sealed class OutboxProcessorJob : IOutboxProcessor
     private static DateTime GetDateTime(JsonElement root, string name) =>
         root.TryGetProperty(name, out var prop) && prop.TryGetDateTime(out var dt) ? dt : DateTime.UtcNow;
 }
+
+

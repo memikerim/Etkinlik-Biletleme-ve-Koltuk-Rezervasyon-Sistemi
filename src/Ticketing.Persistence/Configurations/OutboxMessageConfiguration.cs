@@ -19,9 +19,13 @@ public class OutboxMessageConfiguration : IEntityTypeConfiguration<OutboxMessage
         builder.Property(x => x.Payload)
             .IsRequired();
 
+        builder.Property(x => x.CorrelationId)
+            .HasMaxLength(64);
+
         builder.Property(x => x.ErrorMessage)
             .HasMaxLength(2000);
 
         builder.HasIndex(x => new { x.ProcessedAt, x.RetryCount, x.CreatedAt });
     }
 }
+

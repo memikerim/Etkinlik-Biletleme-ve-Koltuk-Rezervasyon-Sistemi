@@ -7,7 +7,14 @@ namespace Ticketing.Persistence.Context;
 
 public class AppDbContext : DbContext, IAppDbContext
 {
-    public AppDbContext(DbContextOptions<AppDbContext> options) : base(options) { }
+    private readonly ICorrelationIdAccessor? _correlationIdAccessor;
+
+    public AppDbContext(
+        DbContextOptions<AppDbContext> options,
+        ICorrelationIdAccessor? correlationIdAccessor = null) : base(options)
+    {
+        _correlationIdAccessor = correlationIdAccessor;
+    }
 
     public DbSet<User> Users => Set<User>();
     public DbSet<Venue> Venues => Set<Venue>();
@@ -35,6 +42,8 @@ public class AppDbContext : DbContext, IAppDbContext
 
     public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
     {
+        var currentCorrelationId = _correlationIdAccessor?.CorrelationId;
+
         foreach (var entry in ChangeTracker.Entries<BaseEntity>())
         {
             if (entry.State == EntityState.Modified)
@@ -42,9 +51,18 @@ public class AppDbContext : DbContext, IAppDbContext
                 entry.Entity.UpdatedAt = DateTime.UtcNow;
             }
         }
+
+        if (!string.IsNullOrWhiteSpace(currentCorrelationId))
+        {
+            foreach (var entry in ChangeTracker.Entries<OutboxMessage>())
+            {
+                if (entry.State == EntityState.Added && string.IsNullOrWhiteSpace(entry.Entity.CorrelationId))
+                {
+                    entry.Entity.CorrelationId = currentCorrelationId;
+                }
+            }
+        }
+
         return base.SaveChangesAsync(cancellationToken);
     }
 }
-
-
-
