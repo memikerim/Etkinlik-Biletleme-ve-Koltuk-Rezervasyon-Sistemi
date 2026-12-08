@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+﻿import { useEffect, useRef, useState } from 'react';
 import {
   HubConnection,
   HubConnectionBuilder,
@@ -34,6 +34,24 @@ export function useSeatHub({
 }: UseSeatHubOptions): SignalRStatus {
   const [status, setStatus] = useState<SignalRStatus>('disconnected');
 
+  const handlersRef = useRef({
+    onSeatLocked,
+    onSeatReleased,
+    onSeatSold,
+    onEventCancelled,
+    onReconnected,
+  });
+
+  useEffect(() => {
+    handlersRef.current = {
+      onSeatLocked,
+      onSeatReleased,
+      onSeatSold,
+      onEventCancelled,
+      onReconnected,
+    };
+  }, [onSeatLocked, onSeatReleased, onSeatSold, onEventCancelled, onReconnected]);
+
   useEffect(() => {
     if (!sessionId) return;
 
@@ -45,23 +63,23 @@ export function useSeatHub({
       .build();
 
     connection.on('SeatLocked', (payload: SeatLockedPayload) => {
-      onSeatLocked?.(payload);
+      handlersRef.current.onSeatLocked?.(payload);
     });
 
     connection.on('SeatReleased', (payload: SeatReleasedPayload) => {
-      onSeatReleased?.(payload);
+      handlersRef.current.onSeatReleased?.(payload);
     });
 
     connection.on('SeatSold', (payload: SeatSoldPayload) => {
-      onSeatSold?.(payload);
+      handlersRef.current.onSeatSold?.(payload);
     });
 
     connection.on('ReservationExpired', (payload: SeatReleasedPayload) => {
-      onSeatReleased?.(payload);
+      handlersRef.current.onSeatReleased?.(payload);
     });
 
     connection.on('EventCancelled', (payload: EventCancelledPayload) => {
-      onEventCancelled?.(payload);
+      handlersRef.current.onEventCancelled?.(payload);
     });
 
     connection.onreconnecting(() => {
@@ -73,7 +91,7 @@ export function useSeatHub({
       setStatus('connected');
       try {
         await connection.invoke('JoinSessionGroup', sessionId);
-        onReconnected?.();
+        handlersRef.current.onReconnected?.();
       } catch {
         // Grup katilimi yeniden denenecek
       }
@@ -102,7 +120,7 @@ export function useSeatHub({
       }
       connection.stop().catch(() => undefined);
     };
-  }, [sessionId, onSeatLocked, onSeatReleased, onSeatSold, onEventCancelled, onReconnected]);
+  }, [sessionId]);
 
   return status;
 }
