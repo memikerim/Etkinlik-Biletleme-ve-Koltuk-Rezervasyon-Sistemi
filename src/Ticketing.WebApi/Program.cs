@@ -1,4 +1,4 @@
-﻿using System.Text;
+using System.Text;
 using System.Text.Json;
 using System.Threading.RateLimiting;
 using Hangfire;
@@ -57,6 +57,25 @@ try
     var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
         ?? throw new InvalidOperationException("DefaultConnection bağlantı dizesi bulunamadı.");
 
+    if (connectionString.StartsWith("postgres://", StringComparison.OrdinalIgnoreCase) ||
+        connectionString.StartsWith("postgresql://", StringComparison.OrdinalIgnoreCase))
+    {
+        var uri = new Uri(connectionString);
+        var userInfo = uri.UserInfo.Split(':', 2);
+        var csb = new NpgsqlConnectionStringBuilder
+        {
+            Host = uri.Host,
+            Port = uri.Port > 0 ? uri.Port : 5432,
+            Database = uri.AbsolutePath.TrimStart('/'),
+            Username = Uri.UnescapeDataString(userInfo[0]),
+            Password = userInfo.Length > 1 ? Uri.UnescapeDataString(userInfo[1]) : string.Empty,
+            SslMode = SslMode.Require,
+            TrustServerCertificate = true
+        };
+        connectionString = csb.ConnectionString;
+    }
+    // NormalizePostgresConnectionString
+
     builder.Services.AddPersistence(connectionString);
     builder.Services.AddInfrastructure(builder.Configuration);
 
@@ -83,7 +102,17 @@ try
     {
         options.AddPolicy(corsPolicyName, policy =>
         {
-            policy.WithOrigins("http://localhost:3000", "http://localhost:5173")
+            var configuredOrigins = builder.Configuration["Cors:AllowedOrigins"];
+            var origins = string.IsNullOrWhiteSpace(configuredOrigins)
+                ? new[] { "http://localhost:3000", "http://localhost:5173" }
+                : configuredOrigins
+                    .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                    .Select(o => o.TrimEnd('/'))
+                    .Concat(new[] { "http://localhost:3000", "http://localhost:5173" })
+                    .Distinct()
+                    .ToArray();
+
+            policy.WithOrigins(origins)
                   .AllowAnyHeader()
                   .AllowAnyMethod()
                   .AllowCredentials();
@@ -260,14 +289,22 @@ try
     app.UseCors(corsPolicyName);
     app.UseRateLimiter();
 
-    if (app.Environment.IsDevelopment())
+    if (app.Environment.IsDevelopment() || app.Configuration.GetValue<bool>("SeedOnStartup", true))
     {
         await DbSeeder.SeedAsync(app.Services);
+    }
+
+    if (app.Environment.IsDevelopment() || app.Configuration.GetValue<bool>("EnableSwagger", false))
+    {
         app.UseSwagger();
         app.UseSwaggerUI(c =>
         {
             c.SwaggerEndpoint("./v1/swagger.json", "Biletleme Sistemi API v1");
         });
+    }
+
+    if (app.Environment.IsDevelopment())
+    {
         app.UseHangfireDashboard("/hangfire");
     }
 

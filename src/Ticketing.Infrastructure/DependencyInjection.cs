@@ -1,4 +1,4 @@
-﻿using Ticketing.Infrastructure.Observability;
+using Ticketing.Infrastructure.Observability;
 using Ticketing.Infrastructure.Email;
 using Ticketing.Infrastructure.Caching;
 using Ticketing.Infrastructure.BackgroundJobs;
@@ -22,7 +22,37 @@ public static class DependencyInjection
         services.AddSingleton<IJwtProvider, JwtProvider>();
 
         var redisConnection = configuration.GetConnectionString("Redis") ?? "localhost:6379";
-        services.AddSingleton<IConnectionMultiplexer>(_ => ConnectionMultiplexer.Connect(redisConnection));
+        services.AddSingleton<IConnectionMultiplexer>(_ =>
+        {
+            ConfigurationOptions options;
+            if (redisConnection.StartsWith("redis://", StringComparison.OrdinalIgnoreCase) ||
+                redisConnection.StartsWith("rediss://", StringComparison.OrdinalIgnoreCase))
+            {
+                var uri = new Uri(redisConnection);
+                var userInfo = uri.UserInfo.Split(':', 2);
+                options = new ConfigurationOptions
+                {
+                    EndPoints = { { uri.Host, uri.Port > 0 ? uri.Port : 6379 } },
+                    Ssl = uri.Scheme.Equals("rediss", StringComparison.OrdinalIgnoreCase),
+                    AbortOnConnectFail = false
+                };
+                if (userInfo.Length == 2)
+                {
+                    if (!string.IsNullOrEmpty(userInfo[0])) options.User = Uri.UnescapeDataString(userInfo[0]);
+                    options.Password = Uri.UnescapeDataString(userInfo[1]);
+                }
+                else if (userInfo.Length == 1 && !string.IsNullOrEmpty(userInfo[0]))
+                {
+                    options.Password = Uri.UnescapeDataString(userInfo[0]);
+                }
+            }
+            else
+            {
+                options = ConfigurationOptions.Parse(redisConnection);
+                options.AbortOnConnectFail = false;
+            }
+            return ConnectionMultiplexer.Connect(options);
+        });
         services.AddSingleton<IDistributedLockService, RedisDistributedLockService>();
 
         services.AddScoped<IPaymentService, MockPaymentProvider>();
