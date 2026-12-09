@@ -5,18 +5,23 @@ import {
   CheckCircle2,
   DoorOpen,
   Grid3X3,
+  Inbox,
+  Play,
+  QrCode,
+  RefreshCw,
   Search,
   ShieldCheck,
   Trash2,
   Users,
   XCircle,
 } from 'lucide-react';
-import { adminUsersApi, hallsApi, reportsApi, venuesApi } from '../api/endpoints';
+import { adminUsersApi, hallsApi, outboxApi, reportsApi, ticketsApi, venuesApi } from '../api/endpoints';
 import { extractProblemMessage } from '../api/client';
 import { ErrorState, PageSkeleton } from '../components/States';
-import type { UserRole } from '../types/api';
+import { translateRole, translateSeatCategory, translateStatus } from '../utils/labels';
+import type { UserRole, ValidateTicketResponse } from '../types/api';
 
-type AdminTab = 'overview' | 'users' | 'venues';
+type AdminTab = 'users' | 'venues' | 'operations' | 'overview';
 
 function formatMoney(v: number) {
   return new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY' }).format(v);
@@ -30,7 +35,7 @@ export default function AdminDashboardPage() {
   // Kullanıcı arama
   const [userSearch, setUserSearch] = useState('');
 
-  // Mekân -> Salon -> Koltuk durumları
+  // Mekân -> Salon -> Koltuk
   const [venueName, setVenueName] = useState('');
   const [venueCity, setVenueCity] = useState('');
   const [venueAddress, setVenueAddress] = useState('');
@@ -43,6 +48,11 @@ export default function AdminDashboardPage() {
   const [seatRowsInput, setSeatRowsInput] = useState('A,B,C,D');
   const [seatsPerRow, setSeatsPerRow] = useState(10);
   const [seatCategory, setSeatCategory] = useState<number>(1);
+
+  // Bilet Doğrulama & Outbox
+  const [ticketCode, setTicketCode] = useState('');
+  const [validatedTicket, setValidatedTicket] = useState<ValidateTicketResponse | null>(null);
+  const [onlyUnprocessed, setOnlyUnprocessed] = useState(false);
 
   const dashboardQuery = useQuery({
     queryKey: ['admin-dashboard'],
@@ -71,13 +81,19 @@ export default function AdminDashboardPage() {
     enabled: Boolean(selectedHallId),
   });
 
+  const outboxQuery = useQuery({
+    queryKey: ['admin-outbox', onlyUnprocessed],
+    queryFn: () => outboxApi.list(onlyUnprocessed, 50),
+    enabled: activeTab === 'operations',
+  });
+
   const updateRoleMutation = useMutation({
     mutationFn: ({ userId, role }: { userId: string; role: UserRole }) =>
       adminUsersApi.updateRole(userId, role),
     onSuccess: (updated) => {
       setFeedback({
         type: 'ok',
-        text: `${updated.email} kullanıcısının rolü "${updated.role}" olarak güncellendi. (Değişikliğin etkili olması için kullanıcının yeniden giriş yapması gerekir.)`,
+        text: `${updated.email} kullanıcısının rolü "${translateRole(updated.role)}" olarak güncellendi. (Değişikliğin etkili olması için kullanıcının yeniden giriş yapması gerekir.)`,
       });
       queryClient.invalidateQueries({ queryKey: ['admin-users'] });
       queryClient.invalidateQueries({ queryKey: ['admin-dashboard'] });
@@ -104,6 +120,19 @@ export default function AdminDashboardPage() {
     onError: (err) => setFeedback({ type: 'err', text: extractProblemMessage(err) }),
   });
 
+  const deleteVenueMutation = useMutation({
+    mutationFn: (id: string) => venuesApi.remove(id),
+    onSuccess: (_data, deletedId) => {
+      setFeedback({ type: 'ok', text: 'Mekân silindi.' });
+      if (selectedVenueId === deletedId) {
+        setSelectedVenueId('');
+        setSelectedHallId('');
+      }
+      queryClient.invalidateQueries({ queryKey: ['venues-list'] });
+    },
+    onError: (err) => setFeedback({ type: 'err', text: extractProblemMessage(err) }),
+  });
+
   const createHallMutation = useMutation({
     mutationFn: () =>
       venuesApi.createHall(selectedVenueId, {
@@ -114,6 +143,19 @@ export default function AdminDashboardPage() {
       setFeedback({ type: 'ok', text: `"${h.name}" salonu eklendi. Şimdi sağ sütundan koltuk düzeni üretebilirsiniz.` });
       setHallName('');
       setSelectedHallId(h.id);
+      queryClient.invalidateQueries({ queryKey: ['venue-detail', selectedVenueId] });
+      queryClient.invalidateQueries({ queryKey: ['venues-list'] });
+    },
+    onError: (err) => setFeedback({ type: 'err', text: extractProblemMessage(err) }),
+  });
+
+  const deleteHallMutation = useMutation({
+    mutationFn: (id: string) => hallsApi.remove(id),
+    onSuccess: (_data, deletedId) => {
+      setFeedback({ type: 'ok', text: 'Salon ve koltukları silindi. Yeniden salon ekleyebilirsiniz.' });
+      if (selectedHallId === deletedId) {
+        setSelectedHallId('');
+      }
       queryClient.invalidateQueries({ queryKey: ['venue-detail', selectedVenueId] });
       queryClient.invalidateQueries({ queryKey: ['venues-list'] });
     },
@@ -149,31 +191,32 @@ export default function AdminDashboardPage() {
     onError: (err) => setFeedback({ type: 'err', text: extractProblemMessage(err) }),
   });
 
-  const deleteVenueMutation = useMutation({
-    mutationFn: (id: string) => venuesApi.remove(id),
-    onSuccess: (_data, deletedId) => {
-      setFeedback({ type: 'ok', text: 'Mekân silindi.' });
-      if (selectedVenueId === deletedId) {
-        setSelectedVenueId('');
-        setSelectedHallId('');
-      }
-      queryClient.invalidateQueries({ queryKey: ['venues-list'] });
+  const validateTicketMutation = useMutation({
+    mutationFn: () => ticketsApi.validate(ticketCode.trim()),
+    onSuccess: (res) => {
+      setValidatedTicket(res);
+      setFeedback({ type: 'ok', text: res.message || 'Bilet doğrulandı.' });
+      setTicketCode('');
+    },
+    onError: (err) => {
+      setValidatedTicket(null);
+      setFeedback({ type: 'err', text: extractProblemMessage(err) });
+    },
+  });
+
+  const processOutboxMutation = useMutation({
+    mutationFn: outboxApi.processNow,
+    onSuccess: (res) => {
+      setFeedback({
+        type: 'ok',
+        text: `Outbox işlendi. İşlenen mesaj sayısı: ${res.processedCount}`,
+      });
+      queryClient.invalidateQueries({ queryKey: ['admin-outbox'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-dashboard'] });
     },
     onError: (err) => setFeedback({ type: 'err', text: extractProblemMessage(err) }),
   });
 
-  const deleteHallMutation = useMutation({
-    mutationFn: (id: string) => hallsApi.remove(id),
-    onSuccess: (_data, deletedId) => {
-      setFeedback({ type: 'ok', text: 'Salon ve koltukları silindi. Yeniden salon ekleyebilirsiniz.' });
-      if (selectedHallId === deletedId) {
-        setSelectedHallId('');
-      }
-      queryClient.invalidateQueries({ queryKey: ['venue-detail', selectedVenueId] });
-      queryClient.invalidateQueries({ queryKey: ['venues-list'] });
-    },
-    onError: (err) => setFeedback({ type: 'err', text: extractProblemMessage(err) }),
-  });
   const handleCreateVenue = (e: FormEvent) => {
     e.preventDefault();
     setFeedback(null);
@@ -194,6 +237,13 @@ export default function AdminDashboardPage() {
     generateSeatsMutation.mutate();
   };
 
+  const handleValidateTicket = (e: FormEvent) => {
+    e.preventDefault();
+    setFeedback(null);
+    if (!ticketCode.trim()) return;
+    validateTicketMutation.mutate();
+  };
+
   if (dashboardQuery.isLoading) return <PageSkeleton />;
   if (dashboardQuery.isError) {
     return (
@@ -209,6 +259,7 @@ export default function AdminDashboardPage() {
   const venues = venuesQuery.data ?? [];
   const halls = venueDetailQuery.data?.halls ?? [];
   const seats = hallSeatsQuery.data ?? [];
+  const outboxMessages = outboxQuery.data ?? [];
 
   return (
     <div className="space-y-6 pb-12">
@@ -216,46 +267,58 @@ export default function AdminDashboardPage() {
         <div>
           <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">Admin Paneli</h1>
           <p className="text-sm text-slate-500">
-            Kullanıcıları Organizatör yapın, mekân/salon ve koltuk düzenlerini yönetin.
+            Kullanıcı rollerini, mekân/salon düzenlerini, kapı bilet doğrulamayı ve Outbox kuyruğunu yönetin.
           </p>
         </div>
 
-        <div className="inline-flex rounded-2xl border border-slate-200 bg-white p-1 shadow-2xs">
+        <div className="inline-flex flex-wrap rounded-2xl border border-slate-200 bg-white p-1 shadow-2xs">
           <button
             type="button"
             onClick={() => setActiveTab('users')}
-            className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold transition ${
+            className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition ${
               activeTab === 'users'
                 ? 'bg-indigo-600 text-white shadow-xs'
                 : 'text-slate-600 hover:bg-slate-50'
             }`}
           >
             <Users className="h-3.5 w-3.5" />
-            Kullanıcılar & Roller
+            Kullanıcılar
           </button>
           <button
             type="button"
             onClick={() => setActiveTab('venues')}
-            className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold transition ${
+            className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition ${
               activeTab === 'venues'
                 ? 'bg-indigo-600 text-white shadow-xs'
                 : 'text-slate-600 hover:bg-slate-50'
             }`}
           >
             <Building2 className="h-3.5 w-3.5" />
-            Mekân, Salon & Koltuk
+            Mekân & Koltuk
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('operations')}
+            className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition ${
+              activeTab === 'operations'
+                ? 'bg-indigo-600 text-white shadow-xs'
+                : 'text-slate-600 hover:bg-slate-50'
+            }`}
+          >
+            <QrCode className="h-3.5 w-3.5" />
+            Bilet & Outbox
           </button>
           <button
             type="button"
             onClick={() => setActiveTab('overview')}
-            className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold transition ${
+            className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition ${
               activeTab === 'overview'
                 ? 'bg-indigo-600 text-white shadow-xs'
                 : 'text-slate-600 hover:bg-slate-50'
             }`}
           >
             <ShieldCheck className="h-3.5 w-3.5" />
-            Platform Özeti
+            Özet
           </button>
         </div>
       </div>
@@ -277,7 +340,7 @@ export default function AdminDashboardPage() {
         </div>
       )}
 
-      {/* TAB 1: KULLANICI & ORGANİZATÖR ROL YÖNETİMİ */}
+      {/* TAB 1: KULLANICI & ROL YÖNETİMİ */}
       {activeTab === 'users' && (
         <div className="rounded-3xl border border-slate-200/90 bg-white p-6 shadow-xs">
           <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
@@ -325,7 +388,7 @@ export default function AdminDashboardPage() {
                               : 'bg-slate-100 text-slate-700'
                         }`}
                       >
-                        {u.role}
+                        {translateRole(u.role)}
                       </span>
                     </td>
                     <td className="py-3.5 pl-3 text-right">
@@ -348,7 +411,7 @@ export default function AdminDashboardPage() {
                                     : 'bg-slate-50 text-slate-700 hover:bg-slate-200'
                             }`}
                           >
-                            {targetRole}
+                            {translateRole(targetRole)}
                           </button>
                         ))}
                       </div>
@@ -361,10 +424,9 @@ export default function AdminDashboardPage() {
         </div>
       )}
 
-      {/* TAB 2: MEKÂN, SALON & KOLTUK YÖNETİMİ */}
+      {/* TAB 2: MEKÂN, SALON & KOLTUK */}
       {activeTab === 'venues' && (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          {/* 1. Sütun: Mekânlar */}
           <div className="space-y-4 rounded-3xl border border-slate-200/90 bg-white p-5 shadow-xs lg:col-span-4">
             <div className="flex items-center gap-2">
               <Building2 className="h-5 w-5 text-indigo-600" />
@@ -443,7 +505,6 @@ export default function AdminDashboardPage() {
             </div>
           </div>
 
-          {/* 2. Sütun: Salonlar */}
           <div className="space-y-4 rounded-3xl border border-slate-200/90 bg-white p-5 shadow-xs lg:col-span-4">
             <div className="flex items-center gap-2">
               <DoorOpen className="h-5 w-5 text-indigo-600" />
@@ -510,7 +571,11 @@ export default function AdminDashboardPage() {
                           title="Salonu ve Koltuklarını Sil"
                           disabled={deleteHallMutation.isPending}
                           onClick={() => {
-                            if (window.confirm(`"${h.name}" salonunu ve içindeki koltukları silmek istediğinize emin misiniz?`)) {
+                            if (
+                              window.confirm(
+                                `"${h.name}" salonunu ve içindeki koltukları silmek istediğinize emin misiniz?`,
+                              )
+                            ) {
                               deleteHallMutation.mutate(h.id);
                             }
                           }}
@@ -526,7 +591,6 @@ export default function AdminDashboardPage() {
             )}
           </div>
 
-          {/* 3. Sütun: Koltuk Üretimi & Aktif/Pasif */}
           <div className="space-y-4 rounded-3xl border border-slate-200/90 bg-white p-5 shadow-xs lg:col-span-4">
             <div className="flex items-center gap-2">
               <Grid3X3 className="h-5 w-5 text-indigo-600" />
@@ -609,7 +673,7 @@ export default function AdminDashboardPage() {
                               isActive: !s.isActive,
                             })
                           }
-                          title={`${s.rowNumber}${s.seatNumber} (${s.category}) - ${s.isActive ? 'Aktif' : 'Pasif'}`}
+                          title={`${s.rowNumber}${s.seatNumber} (${translateSeatCategory(s.category)}) - ${s.isActive ? 'Aktif' : 'Pasif'}`}
                           className={`rounded-lg border px-2 py-1 text-[11px] font-bold transition ${
                             s.isActive
                               ? s.category.toLowerCase().includes('vip')
@@ -631,7 +695,163 @@ export default function AdminDashboardPage() {
         </div>
       )}
 
-      {/* TAB 3: PLATFORM ÖZETİ */}
+      {/* TAB 3: BİLET DOĞRULAMA (CHECK-IN) & OUTBOX KUYRUĞU */}
+      {activeTab === 'operations' && (
+        <div className="space-y-6">
+          <div className="rounded-3xl border border-slate-200/90 bg-white p-6 shadow-xs">
+            <div className="mb-4 flex items-center gap-2">
+              <QrCode className="h-5 w-5 text-indigo-600" />
+              <div>
+                <h2 className="text-lg font-bold text-slate-900">Kapıda Bilet Doğrulama (Check-in)</h2>
+                <p className="text-xs text-slate-500">
+                  Müşterinin bilet kodunu girerek giriş onayını ve koltuk bilgisini doğrulayın.
+                </p>
+              </div>
+            </div>
+
+            <form onSubmit={handleValidateTicket} className="flex flex-col gap-3 sm:flex-row">
+              <input
+                required
+                value={ticketCode}
+                onChange={(e) => setTicketCode(e.target.value)}
+                placeholder="Bilet kodu (ör. TKT-2026-...)"
+                className="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 font-mono text-sm outline-none focus:border-indigo-400 focus:bg-white"
+              />
+              <button
+                type="submit"
+                disabled={validateTicketMutation.isPending}
+                className="rounded-xl bg-indigo-600 px-6 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-indigo-700 disabled:opacity-50"
+              >
+                {validateTicketMutation.isPending ? 'Doğrulanıyor...' : 'Bileti Doğrula'}
+              </button>
+            </form>
+
+            {validatedTicket && (
+              <div className="mt-4 grid grid-cols-1 gap-3 rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 text-sm sm:grid-cols-4">
+                <div>
+                  <p className="text-[11px] font-semibold uppercase text-emerald-700">Etkinlik</p>
+                  <p className="font-bold text-slate-900">{validatedTicket.eventTitle || '—'}</p>
+                </div>
+                <div>
+                  <p className="text-[11px] font-semibold uppercase text-emerald-700">Koltuk</p>
+                  <p className="font-bold text-slate-900">{validatedTicket.seat || '—'}</p>
+                </div>
+                <div>
+                  <p className="text-[11px] font-semibold uppercase text-emerald-700">Bilet Kodu</p>
+                  <p className="font-mono font-bold text-slate-900">{validatedTicket.ticketCode || '—'}</p>
+                </div>
+                <div>
+                  <p className="text-[11px] font-semibold uppercase text-emerald-700">Durum</p>
+                  <span className="inline-block rounded-full bg-emerald-600 px-2.5 py-0.5 text-xs font-bold text-white">
+                    {validatedTicket.status ? translateStatus(validatedTicket.status) : 'Onaylandı'}
+                  </span>
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div className="rounded-3xl border border-slate-200/90 bg-white p-6 shadow-xs">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <Inbox className="h-5 w-5 text-indigo-600" />
+                <div>
+                  <h2 className="text-lg font-bold text-slate-900">Outbox Mesaj Kuyruğu</h2>
+                  <p className="text-xs text-slate-500">
+                    Arka plan e-posta ve domain olaylarını izleyin, gerekirse manuel işleyin.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2.5">
+                <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700">
+                  <input
+                    type="checkbox"
+                    checked={onlyUnprocessed}
+                    onChange={(e) => setOnlyUnprocessed(e.target.checked)}
+                    className="rounded border-slate-300 text-indigo-600"
+                  />
+                  Sadece İşlenmeyenler
+                </label>
+
+                <button
+                  type="button"
+                  onClick={() => outboxQuery.refetch()}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                >
+                  <RefreshCw className="h-3.5 w-3.5" />
+                  Yenile
+                </button>
+
+                <button
+                  type="button"
+                  disabled={processOutboxMutation.isPending}
+                  onClick={() => processOutboxMutation.mutate()}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+                >
+                  <Play className="h-3.5 w-3.5" />
+                  {processOutboxMutation.isPending ? 'İşleniyor...' : 'Şimdi İşle'}
+                </button>
+              </div>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead>
+                  <tr className="border-b border-slate-200 font-semibold uppercase text-slate-500">
+                    <th className="py-2.5 pr-3">Olay Tipi</th>
+                    <th className="px-3 py-2.5">Oluşturulma</th>
+                    <th className="px-3 py-2.5">Durum</th>
+                    <th className="px-3 py-2.5">Tekrar</th>
+                    <th className="py-2.5 pl-3">Hata / Korelasyon</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {outboxMessages.length === 0 ? (
+                    <tr>
+                      <td colSpan={5} className="py-6 text-center text-slate-400">
+                        Gösterilecek Outbox kaydı yok.
+                      </td>
+                    </tr>
+                  ) : (
+                    outboxMessages.map((msg) => (
+                      <tr key={msg.id} className="hover:bg-slate-50/70">
+                        <td className="py-3 pr-3 font-semibold text-slate-800">{msg.type || '—'}</td>
+                        <td className="px-3 py-3 text-slate-600">
+                          {new Date(msg.createdAt).toLocaleString('tr-TR', {
+                            dateStyle: 'short',
+                            timeStyle: 'medium',
+                          })}
+                        </td>
+                        <td className="px-3 py-3">
+                          {msg.processedAt ? (
+                            <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 font-semibold text-emerald-800">
+                              İşlendi
+                            </span>
+                          ) : msg.errorMessage ? (
+                            <span className="rounded-full bg-rose-100 px-2.5 py-0.5 font-semibold text-rose-800">
+                              Hatalı
+                            </span>
+                          ) : (
+                            <span className="rounded-full bg-amber-100 px-2.5 py-0.5 font-semibold text-amber-800">
+                              Bekliyor
+                            </span>
+                          )}
+                        </td>
+                        <td className="px-3 py-3 font-medium text-slate-700">{msg.retryCount}</td>
+                        <td className="max-w-xs truncate py-3 pl-3 font-mono text-[11px] text-slate-500">
+                          {msg.errorMessage || msg.correlationId || '—'}
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 4: PLATFORM ÖZETİ */}
       {activeTab === 'overview' && dash && (
         <div className="space-y-6">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">

@@ -1,3 +1,4 @@
+import { translateStatus } from '../utils/labels';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -77,7 +78,7 @@ export default function EventDetailPage() {
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
               <span className="inline-block rounded-full bg-white/20 px-3 py-1 text-xs font-semibold">
-                {event.category} &bull; {event.status}
+                {event.category} &bull; {translateStatus(event.status)}
               </span>
               <h1 className="mt-3 text-3xl font-extrabold">{event.title}</h1>
               <div className="mt-3 flex flex-wrap gap-4 text-sm text-indigo-100">

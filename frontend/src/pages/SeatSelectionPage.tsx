@@ -16,6 +16,7 @@ import { extractProblemMessage } from '../api/client';
 import { useSeatHub } from '../hooks/useSeatHub';
 import { useAuthStore } from '../store/authStore';
 import { ErrorState, PageSkeleton } from '../components/States';
+import { translateSeatCategory } from '../utils/labels';
 import type {
   PaymentDetailDto,
   ReservationResponse,
@@ -81,7 +82,7 @@ function SeatIconButton({
     ? `Sıra ${seat.rowNumber} - Koltuk ${seat.seatNumber} • Başka bir kullanıcı tarafından geçici olarak rezerve edildi`
     : seat.status === 'Sold'
       ? `Sıra ${seat.rowNumber} - Koltuk ${seat.seatNumber} • Satıldı`
-      : `Sıra ${seat.rowNumber} - Koltuk ${seat.seatNumber} (${seat.category}) • ${formatCurrency(seat.price)}`;
+      : `Sıra ${seat.rowNumber} - Koltuk ${seat.seatNumber} (${translateSeatCategory(seat.category)}) • ${formatCurrency(seat.price)}`;
 
   return (
     <button
@@ -89,7 +90,7 @@ function SeatIconButton({
       disabled={disabled}
       onClick={onClick}
       aria-pressed={isSelected || isMyReserved}
-      aria-label={`Sıra ${seat.rowNumber} Koltuk ${seat.seatNumber} (${seat.category})`}
+      aria-label={`Sıra ${seat.rowNumber} Koltuk ${seat.seatNumber} (${translateSeatCategory(seat.category)})`}
       title={tooltip}
       className={`group relative flex h-11 w-11 flex-col items-center justify-center rounded-t-xl rounded-b-md border-2 text-xs font-bold transition-all duration-150 ${fillClass}`}
     >
@@ -553,7 +554,7 @@ export default function SeatSelectionPage() {
                       className="flex items-center justify-between text-sm text-slate-700"
                     >
                       <span>
-                        Sıra {item.rowNumber} - Koltuk {item.seatNumber} ({item.category})
+                        Sıra {item.rowNumber} - Koltuk {item.seatNumber} ({translateSeatCategory(item.category)})
                       </span>
                       <span className="font-semibold text-slate-900">
                         {formatCurrency(item.price)}
@@ -567,7 +568,7 @@ export default function SeatSelectionPage() {
                       className="flex items-center justify-between text-sm text-slate-700"
                     >
                       <span>
-                        Sıra {seat.rowNumber} - Koltuk {seat.seatNumber} ({seat.category})
+                        Sıra {seat.rowNumber} - Koltuk {seat.seatNumber} ({translateSeatCategory(seat.category)})
                       </span>
                       <span className="font-semibold text-slate-900">
                         {formatCurrency(seat.price)}

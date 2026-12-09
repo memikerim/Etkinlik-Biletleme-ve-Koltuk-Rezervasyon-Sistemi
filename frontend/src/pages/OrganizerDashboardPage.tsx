@@ -2,19 +2,32 @@ import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
+import {
   CalendarPlus,
   CheckCircle2,
   Clock,
+  Download,
   ExternalLink,
+  Pencil,
   PlusCircle,
   Send,
   Ticket,
+  Trash2,
   TrendingUp,
   XCircle,
 } from 'lucide-react';
 import { eventsApi, reportsApi, venuesApi } from '../api/endpoints';
 import { extractProblemMessage } from '../api/client';
 import { ErrorState, PageSkeleton } from '../components/States';
+import { translateStatus } from '../utils/labels';
 
 function formatMoney(v: number) {
   return new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY' }).format(v);
@@ -24,7 +37,8 @@ export default function OrganizerDashboardPage() {
   const queryClient = useQueryClient();
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
-  // Yeni Etkinlik Formu
+  // Yeni / Düzenle Etkinlik Formu
+  const [editingEventId, setEditingEventId] = useState<string | null>(null);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [category, setCategory] = useState('Konser');
@@ -32,7 +46,7 @@ export default function OrganizerDashboardPage() {
   const [minimumAge, setMinimumAge] = useState(0);
   const [posterUrl, setPosterUrl] = useState('');
 
-  // Seans Ekleme için seçilen etkinlik & mekân/salon
+  // Seans Ekleme
   const [selectedEventId, setSelectedEventId] = useState<string>('');
   const [selectedVenueId, setSelectedVenueId] = useState<string>('');
   const [hallId, setHallId] = useState<string>('');
@@ -76,22 +90,50 @@ export default function OrganizerDashboardPage() {
     }
   };
 
-  const createEventMutation = useMutation({
-    mutationFn: () =>
-      eventsApi.create({
+  const resetEventForm = () => {
+    setEditingEventId(null);
+    setTitle('');
+    setDescription('');
+    setCategory('Konser');
+    setDurationMinutes(120);
+    setMinimumAge(0);
+    setPosterUrl('');
+  };
+
+  const saveEventMutation = useMutation({
+    mutationFn: () => {
+      const payload = {
         title: title.trim(),
         description: description.trim(),
         category: category.trim(),
         durationMinutes: Number(durationMinutes),
         minimumAge: Number(minimumAge),
         posterUrl: posterUrl.trim() || null,
-      }),
-    onSuccess: (created) => {
-      setFeedback({ type: 'ok', text: `"${created.title}" taslak olarak oluşturuldu. Şimdi sağdan seans ekleyip yayına alabilirsiniz.` });
-      setSelectedEventId(created.id);
-      setTitle('');
-      setDescription('');
-      setPosterUrl('');
+      };
+      return editingEventId ? eventsApi.update(editingEventId, payload) : eventsApi.create(payload);
+    },
+    onSuccess: (saved) => {
+      if (editingEventId) {
+        setFeedback({ type: 'ok', text: `"${saved.title}" etkinliği güncellendi.` });
+      } else {
+        setFeedback({
+          type: 'ok',
+          text: `"${saved.title}" taslak olarak oluşturuldu. Şimdi sağdan seans ekleyip yayına alabilirsiniz.`,
+        });
+        setSelectedEventId(saved.id);
+      }
+      resetEventForm();
+      refreshAll();
+    },
+    onError: (err) => setFeedback({ type: 'err', text: extractProblemMessage(err) }),
+  });
+
+  const deleteEventMutation = useMutation({
+    mutationFn: (id: string) => eventsApi.remove(id),
+    onSuccess: (_d, deletedId) => {
+      setFeedback({ type: 'ok', text: 'Etkinlik silindi.' });
+      if (selectedEventId === deletedId) setSelectedEventId('');
+      if (editingEventId === deletedId) resetEventForm();
       refreshAll();
     },
     onError: (err) => setFeedback({ type: 'err', text: extractProblemMessage(err) }),
@@ -106,7 +148,10 @@ export default function OrganizerDashboardPage() {
         basePrice: Number(basePrice),
       }),
     onSuccess: () => {
-      setFeedback({ type: 'ok', text: 'Seans başarıyla eklendi! Etkinlik hâlâ taslaksa "Yayına Al" butonuna tıklayabilirsiniz.' });
+      setFeedback({
+        type: 'ok',
+        text: 'Seans başarıyla eklendi! Etkinlik hâlâ taslaksa "Yayına Al" butonuna tıklayabilirsiniz.',
+      });
       setStartTime('');
       setEndTime('');
       refreshAll();
@@ -132,17 +177,49 @@ export default function OrganizerDashboardPage() {
     onError: (err) => setFeedback({ type: 'err', text: extractProblemMessage(err) }),
   });
 
-  const handleCreateEvent = (e: FormEvent) => {
+  const exportMutation = useMutation({
+    mutationFn: (format: 'csv' | 'excel' | 'pdf') =>
+      reportsApi.exportReport('sales-summary', format),
+    onSuccess: (res) => {
+      setFeedback({
+        type: 'ok',
+        text: res.message || `Rapor dışa aktarma talebi alındı (${res.format?.toUpperCase()} • ${res.status}).`,
+      });
+    },
+    onError: (err) => setFeedback({ type: 'err', text: extractProblemMessage(err) }),
+  });
+
+  const startEditEvent = async (eventId: string) => {
+    setFeedback(null);
+    try {
+      const detail = await eventsApi.getById(eventId);
+      setEditingEventId(detail.id);
+      setTitle(detail.title);
+      setDescription(detail.description);
+      setCategory(detail.category);
+      setDurationMinutes(detail.durationMinutes);
+      setMinimumAge(detail.minimumAge);
+      setPosterUrl(detail.posterUrl ?? '');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } catch (err) {
+      setFeedback({ type: 'err', text: extractProblemMessage(err) });
+    }
+  };
+
+  const handleSaveEvent = (e: FormEvent) => {
     e.preventDefault();
     setFeedback(null);
-    createEventMutation.mutate();
+    saveEventMutation.mutate();
   };
 
   const handleCreateSession = (e: FormEvent) => {
     e.preventDefault();
     setFeedback(null);
     if (!selectedEventId || !hallId || !startTime || !endTime) {
-      setFeedback({ type: 'err', text: 'Lütfen etkinlik, salon, başlangıç ve bitiş tarihlerini eksiksiz doldurun.' });
+      setFeedback({
+        type: 'err',
+        text: 'Lütfen etkinlik, salon, başlangıç ve bitiş tarihlerini eksiksiz doldurun.',
+      });
       return;
     }
     createSessionMutation.mutate();
@@ -171,8 +248,23 @@ export default function OrganizerDashboardPage() {
             Organizatör Paneli
           </h1>
           <p className="text-sm text-slate-500">
-            Etkinlik oluşturun, mekân/salon seçerek seans tanımlayın ve tek tıkla yayına alın.
+            Etkinlik ve seanslarınızı yönetin, satış grafiklerini inceleyin ve rapor dışa aktarın.
           </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {(['csv', 'excel', 'pdf'] as const).map((fmt) => (
+            <button
+              key={fmt}
+              type="button"
+              disabled={exportMutation.isPending}
+              onClick={() => exportMutation.mutate(fmt)}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold uppercase text-slate-700 shadow-2xs transition hover:bg-indigo-50 hover:text-indigo-700 disabled:opacity-50"
+            >
+              <Download className="h-3.5 w-3.5" />
+              {fmt} Rapor
+            </button>
+          ))}
         </div>
       </div>
 
@@ -197,25 +289,35 @@ export default function OrganizerDashboardPage() {
       {dash && (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs">
-            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Toplam Etkinlik</p>
+            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+              Toplam Etkinlik
+            </p>
             <p className="mt-2 text-2xl font-extrabold text-slate-900">{dash.totalEvents}</p>
             <p className="mt-1 text-xs text-emerald-600">{dash.publishedEvents} yayında</p>
           </div>
           <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs">
-            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Satılan Bilet</p>
+            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+              Satılan Bilet
+            </p>
             <p className="mt-2 text-2xl font-extrabold text-slate-900">{dash.totalTicketsSold}</p>
             <p className="mt-1 text-xs text-slate-500">{dash.refundedTickets} iade</p>
           </div>
           <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs">
-            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Toplam Gelir</p>
-            <p className="mt-2 text-2xl font-extrabold text-indigo-600">{formatMoney(dash.totalRevenue)}</p>
+            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+              Toplam Gelir
+            </p>
+            <p className="mt-2 text-2xl font-extrabold text-indigo-600">
+              {formatMoney(dash.totalRevenue)}
+            </p>
             <p className="mt-1 inline-flex items-center gap-1 text-xs text-slate-500">
               <TrendingUp className="h-3.5 w-3.5" />
               Ort. doluluk %{dash.averageOccupancyRate.toFixed(1)}
             </p>
           </div>
           <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs">
-            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">En Çok Satan</p>
+            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+              En Çok Satan
+            </p>
             <p className="mt-2 truncate text-xl font-extrabold text-slate-900">
               {dash.topSellingTicketType || '—'}
             </p>
@@ -224,21 +326,75 @@ export default function OrganizerDashboardPage() {
         </div>
       )}
 
-      {/* Üst Formlar: Yeni Etkinlik + Seans Ekle */}
+      {/* Grafikler */}
+      {dash && (dash.dailySales.length > 0 || dash.revenueByEvent.length > 0) && (
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+          <div className="rounded-3xl border border-slate-200/90 bg-white p-6 shadow-xs">
+            <h2 className="mb-4 text-base font-bold text-slate-900">Günlük Gelir Trendi</h2>
+            <div className="h-60 w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={dash.dailySales}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                  <XAxis dataKey="date" tick={{ fontSize: 11 }} />
+                  <YAxis tick={{ fontSize: 11 }} />
+                  <Tooltip formatter={(val) => formatMoney(Number(val ?? 0))} />
+                  <Bar dataKey="revenue" name="Gelir" fill="#4f46e5" radius={[8, 8, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+
+          <div className="rounded-3xl border border-slate-200/90 bg-white p-6 shadow-xs">
+            <h2 className="mb-4 text-base font-bold text-slate-900">Etkinlik Bazlı Gelir</h2>
+            <div className="h-60 w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={dash.revenueByEvent}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                  <XAxis dataKey="eventTitle" tick={{ fontSize: 11 }} />
+                  <YAxis tick={{ fontSize: 11 }} />
+                  <Tooltip formatter={(val) => formatMoney(Number(val ?? 0))} />
+                  <Bar
+                    dataKey="totalRevenue"
+                    name="Toplam Gelir"
+                    fill="#10b981"
+                    radius={[8, 8, 0, 0]}
+                  />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Üst Formlar: Yeni/Düzenle Etkinlik + Seans Ekle */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        {/* Yeni Etkinlik Oluştur */}
         <form
-          onSubmit={handleCreateEvent}
+          onSubmit={handleSaveEvent}
           className="space-y-4 rounded-3xl border border-slate-200/90 bg-white p-6 shadow-xs lg:col-span-6"
         >
-          <div className="flex items-center gap-2">
-            <PlusCircle className="h-5 w-5 text-indigo-600" />
-            <h2 className="text-lg font-bold text-slate-900">1. Yeni Etkinlik Oluştur</h2>
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <PlusCircle className="h-5 w-5 text-indigo-600" />
+              <h2 className="text-lg font-bold text-slate-900">
+                {editingEventId ? 'Etkinliği Düzenle' : '1. Yeni Etkinlik Oluştur'}
+              </h2>
+            </div>
+            {editingEventId && (
+              <button
+                type="button"
+                onClick={resetEventForm}
+                className="text-xs font-semibold text-slate-500 hover:text-slate-800"
+              >
+                Vazgeç
+              </button>
+            )}
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="sm:col-span-2">
-              <label className="mb-1 block text-xs font-semibold text-slate-600">Etkinlik Başlığı</label>
+              <label className="mb-1 block text-xs font-semibold text-slate-600">
+                Etkinlik Başlığı
+              </label>
               <input
                 required
                 value={title}
@@ -277,7 +433,9 @@ export default function OrganizerDashboardPage() {
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-600">Süre (Dakika)</label>
+              <label className="mb-1 block text-xs font-semibold text-slate-600">
+                Süre (Dakika)
+              </label>
               <input
                 type="number"
                 min={15}
@@ -300,7 +458,9 @@ export default function OrganizerDashboardPage() {
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-600">Afiş URL (Opsiyonel)</label>
+              <label className="mb-1 block text-xs font-semibold text-slate-600">
+                Afiş URL (Opsiyonel)
+              </label>
               <input
                 value={posterUrl}
                 onChange={(e) => setPosterUrl(e.target.value)}
@@ -312,10 +472,14 @@ export default function OrganizerDashboardPage() {
 
           <button
             type="submit"
-            disabled={createEventMutation.isPending}
+            disabled={saveEventMutation.isPending}
             className="w-full rounded-xl bg-indigo-600 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-indigo-700 disabled:opacity-50"
           >
-            {createEventMutation.isPending ? 'Oluşturuluyor...' : 'Taslak Etkinlik Oluştur'}
+            {saveEventMutation.isPending
+              ? 'Kaydediliyor...'
+              : editingEventId
+                ? 'Değişiklikleri Kaydet'
+                : 'Taslak Etkinlik Oluştur'}
           </button>
         </form>
 
@@ -341,7 +505,7 @@ export default function OrganizerDashboardPage() {
                 <option value="">-- Etkinlik seçiniz --</option>
                 {events.map((ev) => (
                   <option key={ev.id} value={ev.id}>
-                    {ev.title} ({ev.status})
+                    {ev.title} ({translateStatus(ev.status)})
                   </option>
                 ))}
               </select>
@@ -392,7 +556,9 @@ export default function OrganizerDashboardPage() {
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-600">Başlangıç Tarihi & Saati</label>
+              <label className="mb-1 block text-xs font-semibold text-slate-600">
+                Başlangıç Tarihi & Saati
+              </label>
               <input
                 type="datetime-local"
                 required
@@ -403,7 +569,9 @@ export default function OrganizerDashboardPage() {
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-600">Bitiş Tarihi & Saati</label>
+              <label className="mb-1 block text-xs font-semibold text-slate-600">
+                Bitiş Tarihi & Saati
+              </label>
               <input
                 type="datetime-local"
                 required
@@ -414,7 +582,9 @@ export default function OrganizerDashboardPage() {
             </div>
 
             <div className="sm:col-span-2">
-              <label className="mb-1 block text-xs font-semibold text-slate-600">Taban Bilet Fiyatı (₺)</label>
+              <label className="mb-1 block text-xs font-semibold text-slate-600">
+                Taban Bilet Fiyatı (₺)
+              </label>
               <input
                 type="number"
                 min={1}
@@ -462,7 +632,7 @@ export default function OrganizerDashboardPage() {
         </form>
       </div>
 
-      {/* Etkinlik Listesi & Yayınlama */}
+      {/* Etkinlik Listesi */}
       <div className="rounded-3xl border border-slate-200/90 bg-white p-6 shadow-xs">
         <h2 className="mb-4 text-lg font-bold text-slate-900">Etkinliklerim ve Durum Yönetimi</h2>
         <div className="overflow-x-auto">
@@ -502,17 +672,25 @@ export default function OrganizerDashboardPage() {
                             : 'bg-rose-100 text-rose-800'
                       }`}
                     >
-                      {ev.status}
+                      {translateStatus(ev.status)}
                     </span>
                   </td>
                   <td className="py-3.5 pl-3 text-right">
-                    <div className="inline-flex items-center gap-2">
+                    <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
                       <button
                         type="button"
                         onClick={() => setSelectedEventId(ev.id)}
                         className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
                       >
                         Seans Ekle
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => startEditEvent(ev.id)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-indigo-50 hover:text-indigo-700"
+                      >
+                        <Pencil className="h-3 w-3" />
+                        Düzenle
                       </button>
                       {ev.status === 'Draft' && (
                         <button
@@ -535,6 +713,19 @@ export default function OrganizerDashboardPage() {
                           İptal
                         </button>
                       )}
+                      <button
+                        type="button"
+                        title="Etkinliği Sil"
+                        disabled={deleteEventMutation.isPending}
+                        onClick={() => {
+                          if (window.confirm(`"${ev.title}" etkinliğini silmek istediğinize emin misiniz?`)) {
+                            deleteEventMutation.mutate(ev.id);
+                          }
+                        }}
+                        className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
                       <Link
                         to={`/events/${ev.id}`}
                         className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-200"

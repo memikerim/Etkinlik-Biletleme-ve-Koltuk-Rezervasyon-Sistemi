@@ -7,6 +7,7 @@ import {
   ChevronDown,
   Heart,
   LayoutDashboard,
+  KeyRound,
   LogOut,
   Shield,
   Ticket,
@@ -14,6 +15,7 @@ import {
 } from 'lucide-react';
 import { authApi, notificationsApi } from '../api/endpoints';
 import { useAuthStore } from '../store/authStore';
+import { translateRole } from '../utils/labels';
 
 export function Layout() {
   const navigate = useNavigate();
@@ -119,7 +121,7 @@ export function Layout() {
                       <p className="max-w-[150px] truncate text-xs font-semibold text-slate-800">
                         {email}
                       </p>
-                      <p className="text-[11px] font-medium text-slate-500">{role}</p>
+                      <p className="text-[11px] font-medium text-slate-500">{translateRole(role)}</p>
                     </div>
                     <ChevronDown className="h-4 w-4 text-slate-400" />
                   </button>
@@ -128,8 +130,17 @@ export function Layout() {
                     <div className="absolute right-0 mt-2 w-60 overflow-hidden rounded-2xl border border-slate-200 bg-white py-1.5 shadow-xl">
                       <div className="border-b border-slate-100 px-4 py-2.5 sm:hidden">
                         <p className="truncate text-xs font-semibold text-slate-800">{email}</p>
-                        <p className="text-[11px] text-slate-500">{role}</p>
+                        <p className="text-[11px] text-slate-500">{translateRole(role)}</p>
                       </div>
+
+                      <Link
+                        to="/profile"
+                        onClick={() => setMenuOpen(false)}
+                        className="flex items-center gap-2.5 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-indigo-50 hover:text-indigo-700"
+                      >
+                        <KeyRound className="h-4 w-4 text-indigo-600" />
+                        Profilim & Şifre
+                      </Link>
 
                       {(role === 'Organizer' || role === 'Admin') && (
                         <Link

@@ -379,3 +379,47 @@ export interface AdminUserDto {
   lastName: string;
   role: UserRole;
 }
+export interface ValidateTicketResponse {
+  message?: string | null;
+  ticketCode?: string | null;
+  eventTitle?: string | null;
+  seat?: string | null;
+  status?: string | null;
+}
+
+export interface OutboxMessageDto {
+  id: string;
+  type?: string | null;
+  payload?: string | null;
+  correlationId?: string | null;
+  createdAt: string;
+  processedAt?: string | null;
+  retryCount: number;
+  errorMessage?: string | null;
+}
+
+export interface ProcessOutboxResponse {
+  processedCount: number;
+}
+
+export interface ChangePasswordRequest {
+  currentPassword: string;
+  newPassword: string;
+}
+
+export interface ExportReportResponse {
+  exportId: string;
+  reportType?: string | null;
+  format?: string | null;
+  status?: string | null;
+  message?: string | null;
+}
+
+export interface UpdateEventRequest {
+  title: string;
+  description: string;
+  category: string;
+  durationMinutes: number;
+  minimumAge: number;
+  posterUrl?: string | null;
+}

@@ -2,8 +2,8 @@ import { apiClient } from './client';
 import type {
   AdminDashboardDto,
   AdminUserDto,
-  UserRole,
   AuthResponse,
+  ChangePasswordRequest,
   CreateEventRequest,
   CreateEventSessionRequest,
   EventDetailDto,
@@ -11,6 +11,7 @@ import type {
   EventReviewsResponse,
   EventSessionDto,
   EventSummaryDto,
+  ExportReportResponse,
   ExtendReservationResponse,
   FavoriteEventDto,
   ForgotPasswordResponse,
@@ -20,14 +21,19 @@ import type {
   MyTicketDto,
   NotificationDto,
   OrganizerDashboardDto,
+  OutboxMessageDto,
   PagedResult,
   PaymentDetailDto,
+  ProcessOutboxResponse,
   RegisterRequest,
   ReservationResponse,
   ReviewDto,
   SessionSeatAvailabilityResponse,
   UnreadNotificationCountDto,
+  UpdateEventRequest,
   UserProfileDto,
+  UserRole,
+  ValidateTicketResponse,
   VenueDetailDto,
   VenueDto,
 } from '../types/api';
@@ -40,6 +46,8 @@ export const authApi = {
   me: () => apiClient.get<UserProfileDto>('/api/v1/auth/me').then((r) => r.data),
   logout: (refreshToken: string | null) =>
     apiClient.post('/api/v1/auth/logout', { refreshToken }),
+  changePassword: (payload: ChangePasswordRequest) =>
+    apiClient.post('/api/v1/auth/change-password', payload),
   forgotPassword: (email: string) =>
     apiClient
       .post<ForgotPasswordResponse>('/api/v1/auth/forgot-password', { email })
@@ -68,6 +76,9 @@ export const eventsApi = {
       .then((r) => r.data),
   create: (payload: CreateEventRequest) =>
     apiClient.post<EventSummaryDto>('/api/v1/events', payload).then((r) => r.data),
+  update: (id: string, payload: UpdateEventRequest) =>
+    apiClient.put<EventSummaryDto>(`/api/v1/events/${id}`, payload).then((r) => r.data),
+  remove: (id: string) => apiClient.delete(`/api/v1/events/${id}`),
   publish: (id: string) => apiClient.post(`/api/v1/events/${id}/publish`),
   cancel: (id: string) => apiClient.post(`/api/v1/events/${id}/cancel`),
   createSession: (eventId: string, payload: CreateEventSessionRequest) =>
@@ -117,6 +128,10 @@ export const paymentsApi = {
 
 export const ticketsApi = {
   myTickets: () => apiClient.get<MyTicketDto[]>('/api/v1/tickets/my').then((r) => r.data),
+  validate: (ticketCode: string) =>
+    apiClient
+      .post<ValidateTicketResponse>(`/api/v1/tickets/validate/${encodeURIComponent(ticketCode)}`)
+      .then((r) => r.data),
 };
 
 export const favoritesApi = {
@@ -151,13 +166,13 @@ export const venuesApi = {
     apiClient.get<VenueDetailDto>(`/api/v1/venues/${id}`).then((r) => r.data),
   create: (payload: { name: string; city: string; address: string }) =>
     apiClient.post<VenueDto>('/api/v1/venues', payload).then((r) => r.data),
-  remove: (id: string) => apiClient.delete('/api/v1/venues/' + id),
+  remove: (id: string) => apiClient.delete(`/api/v1/venues/${id}`),
   createHall: (venueId: string, payload: { name: string; totalCapacity: number }) =>
     apiClient.post<HallDto>(`/api/v1/venues/${venueId}/halls`, payload).then((r) => r.data),
 };
 
 export const hallsApi = {
-  remove: (id: string) => apiClient.delete('/api/v1/halls/' + id),
+  remove: (id: string) => apiClient.delete(`/api/v1/halls/${id}`),
   getSeats: (hallId: string) =>
     apiClient.get<HallSeatDto[]>(`/api/v1/halls/${hallId}/seats`).then((r) => r.data),
   generateSeats: (
@@ -176,7 +191,9 @@ export const reportsApi = {
   adminDashboard: () =>
     apiClient.get<AdminDashboardDto>('/api/v1/reports/admin-dashboard').then((r) => r.data),
   exportReport: (reportType: string, format: 'csv' | 'excel' | 'pdf') =>
-    apiClient.post('/api/v1/reports/export', { reportType, format }).then((r) => r.data),
+    apiClient
+      .post<ExportReportResponse>('/api/v1/reports/export', { reportType, format })
+      .then((r) => r.data),
 };
 
 export const adminUsersApi = {
@@ -186,6 +203,17 @@ export const adminUsersApi = {
       .then((r) => r.data),
   updateRole: (userId: string, role: UserRole) =>
     apiClient
-      .patch<AdminUserDto>('/api/v1/admin/users/' + userId + '/role', { role })
+      .patch<AdminUserDto>(`/api/v1/admin/users/${userId}/role`, { role })
       .then((r) => r.data),
+};
+
+export const outboxApi = {
+  list: (onlyUnprocessed = false, limit = 50) =>
+    apiClient
+      .get<OutboxMessageDto[]>('/api/v1/admin/outbox', {
+        params: { onlyUnprocessed, limit },
+      })
+      .then((r) => r.data),
+  processNow: () =>
+    apiClient.post<ProcessOutboxResponse>('/api/v1/admin/outbox/process-now').then((r) => r.data),
 };

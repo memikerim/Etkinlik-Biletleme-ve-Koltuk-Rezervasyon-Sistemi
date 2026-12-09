@@ -1,3 +1,4 @@
+import { translateStatus } from '../utils/labels';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Bell, CheckCheck, Heart, QrCode, Ticket, Trash2 } from 'lucide-react';
@@ -41,7 +42,7 @@ export function MyTicketsPage() {
                 <div>
                   <span className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-indigo-700">
                     <Ticket className="h-3.5 w-3.5" />
-                    {ticket.status}
+                    {translateStatus(ticket.status)}
                   </span>
                   <h2 className="mt-2 text-lg font-bold text-slate-900">{ticket.eventTitle}</h2>
                   <p className="text-xs text-slate-500">
@@ -115,7 +116,7 @@ export function MyReservationsPage() {
                 <div className="flex items-center gap-2">
                   <h2 className="font-bold text-slate-900">{res.eventTitle}</h2>
                   <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700">
-                    {res.status}
+                    {translateStatus(res.status)}
                   </span>
                 </div>
                 <p className="mt-1 text-xs text-slate-500">
@@ -183,7 +184,7 @@ export function FavoritesPage() {
                   {fav.category}
                 </span>
                 <h2 className="mt-2 font-bold text-slate-900">{fav.title}</h2>
-                <p className="mt-1 text-xs text-slate-500">Durum: {fav.status}</p>
+                <p className="mt-1 text-xs text-slate-500">Durum: {translateStatus(fav.status)}</p>
               </div>
               <div className="mt-4 flex items-center justify-between gap-2">
                 <Link
