@@ -21,7 +21,18 @@ public static class DbSeeder
         }
 
         if (await context.Users.AnyAsync())
+        {
+            var draftSeedEvents = await context.Events
+                .Where(e => e.Title == "Senfoni Orkestrası Özel Konseri" && e.Status == EventStatus.Draft)
+                .ToListAsync();
+            if (draftSeedEvents.Count > 0)
+            {
+                foreach (var draftEvent in draftSeedEvents)
+                    draftEvent.Status = EventStatus.Published;
+                await context.SaveChangesAsync();
+            }
             return;
+        }
 
         // 1. Kullanıcılar (Admin & Müşteri)
         var admin = new User

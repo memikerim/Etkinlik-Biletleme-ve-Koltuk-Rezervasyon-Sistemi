@@ -1,4 +1,4 @@
-﻿using System.Net;
+using System.Net;
 using System.Net.Mail;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -25,6 +25,16 @@ public sealed class SmtpEmailService : IEmailService
         string htmlBody,
         CancellationToken cancellationToken = default)
     {
+        var isUnconfiguredLocal = string.IsNullOrWhiteSpace(_settings.SmtpHost) ||
+            ((_settings.SmtpHost.Equals("localhost", StringComparison.OrdinalIgnoreCase) || _settings.SmtpHost == "127.0.0.1") &&
+             string.IsNullOrWhiteSpace(_settings.Username));
+
+        if (isUnconfiguredLocal)
+        {
+            _logger.LogInformation("SMTP yapılandırılmadığı için e-posta gönderimi simüle edildi -> Alıcı: {To}, Konu: {Subject}", toEmail, subject);
+            return;
+        }
+
         using var message = new MailMessage
         {
             From = new MailAddress(_settings.FromEmail, _settings.FromName),

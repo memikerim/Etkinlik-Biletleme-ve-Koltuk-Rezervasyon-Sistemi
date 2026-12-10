@@ -1,4 +1,4 @@
-﻿using MediatR;
+using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Ticketing.Application.Abstractions;
 using Ticketing.Application.Features.Events.Dtos;
@@ -34,7 +34,7 @@ public sealed class GetPopularEventsQueryHandler
 
         var events = await _context.Events
             .AsNoTracking()
-            .Where(e => e.Status != EventStatus.Cancelled)
+            .Where(e => e.Status == EventStatus.Published)
             .OrderByDescending(e => e.EventSessions.SelectMany(s => s.Tickets).Count(t => t.Status == TicketStatus.Active || t.Status == TicketStatus.Used))
             .ThenByDescending(e => e.EventSessions.Count)
             .Take(limit)

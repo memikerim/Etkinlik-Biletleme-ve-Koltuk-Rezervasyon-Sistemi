@@ -1,4 +1,4 @@
-﻿using FluentValidation;
+using FluentValidation;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Ticketing.Application.Abstractions;
@@ -108,7 +108,7 @@ public sealed class CreateReservationCommandHandler
             .Include(s => s.Event)
             .Include(s => s.Hall)
             .Include(s => s.TicketTypes)
-            .FirstOrDefaultAsync(s => s.Id == request.SessionId && s.Status == SessionStatus.Published, cancellationToken);
+            .FirstOrDefaultAsync(s => s.Id == request.SessionId && s.Status == SessionStatus.Published && s.Event.Status == EventStatus.Published, cancellationToken);
 
         if (session is null)
             return Result.Failure<ReservationResponse>(

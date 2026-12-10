@@ -112,8 +112,7 @@ export default function LoginPage() {
         </p>
 
         <div className="mt-5 rounded-lg bg-slate-50 p-3 text-xs text-slate-500">
-          <p className="font-semibold text-slate-700">Demo Hesaplar (Seed):</p>
-          <p>Admin: admin@ticketing.com / Admin123!</p>
+          <p className="font-semibold text-slate-700">Demo Müşteri Hesabı:</p>
           <p>Kullanıcı: user@ticketing.com / User123!</p>
         </div>
       </div>
