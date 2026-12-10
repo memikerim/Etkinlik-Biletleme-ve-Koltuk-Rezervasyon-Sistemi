@@ -1,4 +1,4 @@
-﻿using MediatR;
+using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Ticketing.Application.Abstractions;
 using Ticketing.Application.Features.Tickets.Dtos;
@@ -43,7 +43,9 @@ public sealed class GetMyTicketsQueryHandler
                 t.Seat.SeatNumber,
                 t.FinalPrice,
                 t.Status.ToString(),
-                t.IssuedAt))
+                t.IssuedAt,
+                t.PaymentId,
+                t.QrCode ?? string.Empty))
             .ToListAsync(cancellationToken);
 
         return Result.Success(tickets);

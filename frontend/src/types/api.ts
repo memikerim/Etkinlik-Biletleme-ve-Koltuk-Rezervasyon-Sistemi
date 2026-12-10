@@ -214,6 +214,8 @@ export interface MyTicketDto {
   finalPrice: number;
   status: string;
   issuedAt: string;
+  paymentId?: string;
+  qrCode?: string;
 }
 
 // Favorites & Reviews

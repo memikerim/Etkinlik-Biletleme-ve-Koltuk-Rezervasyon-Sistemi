@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle,
@@ -110,7 +110,9 @@ function SeatIconButton({
 
 export default function SeatSelectionPage() {
   const { sessionId } = useParams<{ sessionId: string }>();
+  const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const queryClient = useQueryClient();
   const accessToken = useAuthStore((s) => s.accessToken);
   const isAuthenticated = Boolean(accessToken);
@@ -120,12 +122,83 @@ export default function SeatSelectionPage() {
   const [completedPayment, setCompletedPayment] = useState<PaymentDetailDto | null>(null);
   const [alertMessage, setAlertMessage] = useState<string | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const restoredPendingRef = useRef(false);
+  const loadedResumeIdRef = useRef<string | null>(null);
+
+  const resumeReservationId = searchParams.get('reservationId');
+
+  const clearResumeParam = useCallback(() => {
+    if (!searchParams.has('reservationId')) return;
+    const next = new URLSearchParams(searchParams);
+    next.delete('reservationId');
+    setSearchParams(next, { replace: true });
+  }, [searchParams, setSearchParams]);
 
   const availabilityQuery = useQuery({
     queryKey: ['seat-availability', sessionId],
     queryFn: () => eventsApi.getSeatAvailability(sessionId!),
     enabled: Boolean(sessionId),
   });
+
+  // Misafir olarak secilen koltuklari giris sonrasinda geri yukle
+  useEffect(() => {
+    if (!sessionId || !isAuthenticated || !availabilityQuery.data || restoredPendingRef.current) return;
+    const storageKey = `pending-seats:${sessionId}`;
+    const raw = window.sessionStorage.getItem(storageKey);
+    restoredPendingRef.current = true;
+    if (!raw) return;
+
+    window.sessionStorage.removeItem(storageKey);
+    try {
+      const savedIds = JSON.parse(raw) as unknown;
+      if (!Array.isArray(savedIds) || savedIds.length === 0) return;
+
+      const availableSet = new Set(
+        availabilityQuery.data.seats.filter((s) => s.status === 'Available').map((s) => s.seatId),
+      );
+      const validIds = savedIds
+        .filter((id): id is string => typeof id === 'string' && availableSet.has(id))
+        .slice(0, MAX_SEATS);
+
+      if (validIds.length > 0) {
+        setSelectedSeatIds(validIds);
+      }
+      if (validIds.length < savedIds.length) {
+        setAlertMessage('Giriş sırasında seçtiğiniz bazı koltuklar başka kullanıcılar tarafından alındı; hâlâ müsait olanlar seçili bırakıldı.');
+      }
+    } catch {
+      // Gecersiz storage verisini yoksay
+    }
+  }, [sessionId, isAuthenticated, availabilityQuery.data]);
+
+  // "Rezervasyonlarim" sayfasindan "Odemeye Devam Et" ile gelindiyse rezervasyonu yukle
+  useEffect(() => {
+    if (!resumeReservationId || !isAuthenticated || !sessionId || reservation || completedPayment) return;
+    if (loadedResumeIdRef.current === resumeReservationId) return;
+    loadedResumeIdRef.current = resumeReservationId;
+
+    reservationsApi
+      .getById(resumeReservationId)
+      .then((res) => {
+        if (
+          res.sessionId === sessionId &&
+          res.status === 'Pending' &&
+          new Date(res.expiresAt).getTime() > Date.now()
+        ) {
+          setReservation(res);
+          setSelectedSeatIds([]);
+          setNowMs(Date.now());
+          setAlertMessage(null);
+        } else {
+          setAlertMessage('Bu rezervasyon artık aktif değil veya süresi dolmuş. Yeni koltuk seçebilirsiniz.');
+          clearResumeParam();
+        }
+      })
+      .catch((err) => {
+        setAlertMessage(extractProblemMessage(err, 'Rezervasyon bilgisi yüklenemedi.'));
+        clearResumeParam();
+      });
+  }, [resumeReservationId, isAuthenticated, sessionId, reservation, completedPayment, clearResumeParam]);
 
   useEffect(() => {
     if (!reservation) return;
@@ -136,6 +209,22 @@ export default function SeatSelectionPage() {
   const refetchAvailability = useCallback(() => {
     queryClient.invalidateQueries({ queryKey: ['seat-availability', sessionId] });
   }, [queryClient, sessionId]);
+
+  // Sure doldugunda ekrani otomatik kapatip koltuk secimine dondur
+  useEffect(() => {
+    if (!reservation) return;
+    if (new Date(reservation.expiresAt).getTime() > nowMs) return;
+
+    setReservation(null);
+    clearResumeParam();
+    setAlertMessage(
+      'Rezervasyon süreniz doldu. Kilitli koltuklar serbest bırakıldı; dilerseniz yeniden koltuk seçebilirsiniz.',
+    );
+    refetchAvailability();
+    queryClient.invalidateQueries({ queryKey: ['my-reservations'] });
+    queryClient.invalidateQueries({ queryKey: ['notifications'] });
+    queryClient.invalidateQueries({ queryKey: ['notifications', 'unread-count'] });
+  }, [reservation, nowMs, clearResumeParam, refetchAvailability, queryClient]);
 
   const handleSeatLocked = useCallback(
     (payload: SeatLockedPayload) => {
@@ -170,8 +259,9 @@ export default function SeatSelectionPage() {
     setAlertMessage('Bu etkinlik veya seans iptal edildi.');
     setSelectedSeatIds([]);
     setReservation(null);
+    clearResumeParam();
     refetchAvailability();
-  }, [refetchAvailability]);
+  }, [clearResumeParam, refetchAvailability]);
 
   const hubStatus = useSeatHub({
     sessionId,
@@ -189,9 +279,11 @@ export default function SeatSelectionPage() {
     },
     onSuccess: (data) => {
       setReservation(data);
+      setNowMs(Date.now());
       setSelectedSeatIds([]);
       setAlertMessage(null);
       refetchAvailability();
+      queryClient.invalidateQueries({ queryKey: ['my-reservations'] });
     },
     onError: (err) => setAlertMessage(extractProblemMessage(err)),
   });
@@ -206,8 +298,13 @@ export default function SeatSelectionPage() {
     onSuccess: (payment) => {
       setCompletedPayment(payment);
       setReservation(null);
+      clearResumeParam();
       setAlertMessage(null);
       refetchAvailability();
+      queryClient.invalidateQueries({ queryKey: ['my-reservations'] });
+      queryClient.invalidateQueries({ queryKey: ['my-tickets'] });
+      queryClient.invalidateQueries({ queryKey: ['notifications'] });
+      queryClient.invalidateQueries({ queryKey: ['notifications', 'unread-count'] });
     },
     onError: (err) => setAlertMessage(extractProblemMessage(err)),
   });
@@ -220,8 +317,15 @@ export default function SeatSelectionPage() {
       return paymentsApi.fail(payment.paymentId, 'Simüle edilen kart reddi');
     },
     onSuccess: () => {
-      setAlertMessage('Ödeme başarısız olarak simüle edildi. Koltuk kilidiniz hâlâ geçerliyse tekrar deneyebilirsiniz.');
+      setReservation(null);
+      clearResumeParam();
+      setAlertMessage(
+        'Ödeme başarısız oldu. Rezervasyonunuz iptal edildi ve seçili koltuklar serbest bırakıldı. Yeniden koltuk seçerek tekrar deneyebilirsiniz.',
+      );
       refetchAvailability();
+      queryClient.invalidateQueries({ queryKey: ['my-reservations'] });
+      queryClient.invalidateQueries({ queryKey: ['notifications'] });
+      queryClient.invalidateQueries({ queryKey: ['notifications', 'unread-count'] });
     },
     onError: (err) => setAlertMessage(extractProblemMessage(err)),
   });
@@ -230,6 +334,7 @@ export default function SeatSelectionPage() {
     mutationFn: () => reservationsApi.extend(reservation!.reservationId),
     onSuccess: (res) => {
       setReservation((prev) => (prev ? { ...prev, expiresAt: res.expiresAt } : null));
+      setNowMs(Date.now());
       setAlertMessage(null);
     },
     onError: (err) => setAlertMessage(extractProblemMessage(err)),
@@ -239,8 +344,10 @@ export default function SeatSelectionPage() {
     mutationFn: () => reservationsApi.cancel(reservation!.reservationId),
     onSuccess: () => {
       setReservation(null);
+      clearResumeParam();
       setAlertMessage(null);
       refetchAvailability();
+      queryClient.invalidateQueries({ queryKey: ['my-reservations'] });
     },
     onError: (err) => setAlertMessage(extractProblemMessage(err)),
   });
@@ -330,7 +437,8 @@ export default function SeatSelectionPage() {
 
         <div className="flex items-center gap-2.5">
           <span
-            data-testid="signalr-status" className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold ${
+            data-testid="signalr-status"
+            className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold ${
               hubStatus === 'connected'
                 ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
                 : hubStatus === 'connecting' || hubStatus === 'reconnecting'
@@ -543,7 +651,12 @@ export default function SeatSelectionPage() {
 
               <div className="mt-4">
                 <p className="text-sm font-semibold text-slate-900">{data.hallName}</p>
-                <p className="text-xs text-slate-500">{new Date(data.startTime).toLocaleString('tr-TR', { dateStyle: 'medium', timeStyle: 'short' })}</p>
+                <p className="text-xs text-slate-500">
+                  {new Date(data.startTime).toLocaleString('tr-TR', {
+                    dateStyle: 'medium',
+                    timeStyle: 'short',
+                  })}
+                </p>
               </div>
 
               <div className="mt-5 space-y-2.5">
@@ -608,7 +721,13 @@ export default function SeatSelectionPage() {
                   disabled={selectedSeatIds.length === 0 || reserveMutation.isPending}
                   onClick={() => {
                     if (!isAuthenticated) {
-                      navigate('/login');
+                      if (sessionId && selectedSeatIds.length > 0) {
+                        window.sessionStorage.setItem(
+                          `pending-seats:${sessionId}`,
+                          JSON.stringify(selectedSeatIds),
+                        );
+                      }
+                      navigate('/login', { state: { from: location } });
                       return;
                     }
                     reserveMutation.mutate();
@@ -637,7 +756,7 @@ export default function SeatSelectionPage() {
                   <div className="grid grid-cols-2 gap-2">
                     <button
                       type="button"
-                      disabled={extendMutation.isPending}
+                      disabled={extendMutation.isPending || countdown?.expired}
                       onClick={() => extendMutation.mutate()}
                       className="rounded-xl bg-slate-100 px-3 py-2.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-200 disabled:opacity-50"
                     >
@@ -655,9 +774,9 @@ export default function SeatSelectionPage() {
 
                   <button
                     type="button"
-                    disabled={failPaymentMutation.isPending}
+                    disabled={failPaymentMutation.isPending || countdown?.expired}
                     onClick={() => failPaymentMutation.mutate()}
-                    className="w-full pt-1 text-center text-[11px] font-medium text-slate-400 underline-offset-2 hover:text-rose-600 hover:underline"
+                    className="w-full pt-1 text-center text-[11px] font-medium text-slate-400 underline-offset-2 hover:text-rose-600 hover:underline disabled:opacity-50"
                   >
                     Başarısız Ödeme Simüle Et (Test)
                   </button>

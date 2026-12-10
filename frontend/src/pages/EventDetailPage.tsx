@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Calendar, Clock, Heart, MapPin, Star } from 'lucide-react';
-import { eventsApi, favoritesApi, reviewsApi } from '../api/endpoints';
+import { eventsApi, favoritesApi, reviewsApi, ticketsApi } from '../api/endpoints';
 import { extractProblemMessage } from '../api/client';
 import { EmptyState, ErrorState, PageSkeleton } from '../components/States';
 import { useAuthStore } from '../store/authStore';
@@ -79,6 +79,12 @@ export default function EventDetailPage() {
     enabled: Boolean(accessToken),
   });
 
+    const { data: myTickets = [] } = useQuery({
+    queryKey: ['my-tickets'],
+    queryFn: ticketsApi.myTickets,
+    enabled: Boolean(accessToken),
+  });
+
   const isFavorited = favorites.some((f) => f.eventId === id);
 
   const toggleFavoriteMutation = useMutation({
@@ -111,7 +117,14 @@ export default function EventDetailPage() {
     );
   }
 
-  const activeRating = hoverRating ?? rating;
+    const activeRating = hoverRating ?? rating;
+  const isEventCompleted =
+    event.status === 'Completed' ||
+    event.sessions.some((s) => new Date(s.endTime).getTime() <= Date.now());
+  const hasEligibleTicket = myTickets.some(
+    (t) => t.eventTitle === event.title && (t.status === 'Active' || t.status === 'Used'),
+  );
+  const canSubmitReview = Boolean(accessToken) && isEventCompleted && hasEligibleTicket;
 
   return (
     <div className="space-y-8">
@@ -227,7 +240,7 @@ export default function EventDetailPage() {
           )}
         </div>
 
-        {accessToken && (
+        {canSubmitReview ? (
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -286,7 +299,13 @@ export default function EventDetailPage() {
               Yorum Gönder
             </button>
           </form>
-        )}
+        ) : accessToken ? (
+          <p className="rounded-xl bg-slate-50 px-4 py-3 text-xs text-slate-600">
+            {!isEventCompleted
+              ? 'Değerlendirme yapabilmek için etkinliğin tamamlanmış olması gerekir.'
+              : 'Yalnızca bu etkinlik için geçerli bileti bulunan kullanıcılar değerlendirme yapabilir.'}
+          </p>
+        ) : null}
 
         {reviewsData && reviewsData.reviews.length > 0 ? (
           <div className="divide-y divide-slate-100">

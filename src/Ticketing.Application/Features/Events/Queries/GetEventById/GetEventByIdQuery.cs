@@ -1,7 +1,8 @@
-﻿using MediatR;
+using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Ticketing.Application.Abstractions;
 using Ticketing.Application.Features.Events.Dtos;
+using Ticketing.Application.Features.TicketTypes;
 using Ticketing.Domain.Common;
 
 namespace Ticketing.Application.Features.Events.Queries.GetEventById;
@@ -26,38 +27,72 @@ public sealed class GetEventByIdQueryHandler : IRequestHandler<GetEventByIdQuery
         if (cached is not null)
             return Result.Success(cached);
 
-        var ev = await _context.Events
+        var entity = await _context.Events
             .AsNoTracking()
-            .Where(e => e.Id == request.EventId)
-            .Select(e => new EventDetailDto(
-                e.Id,
-                e.Title,
-                e.Description,
-                e.Category,
-                e.DurationMinutes,
-                e.MinimumAge,
-                e.PosterUrl,
-                e.Status.ToString(),
-                e.OrganizerId,
-                e.EventSessions
-                    .OrderBy(s => s.StartTime)
-                    .Select(s => new EventSessionDto(
-                        s.Id,
-                        e.Id,
-                        e.Title,
-                        e.Category,
-                        e.DurationMinutes,
-                        s.Hall.Venue.Name,
-                        s.Hall.Venue.City,
-                        s.Hall.Name,
-                        s.StartTime,
-                        s.EndTime,
-                        s.BasePrice))
-                    .ToList()))
-            .SingleOrDefaultAsync(cancellationToken);
+            .Include(e => e.EventSessions)
+                .ThenInclude(s => s.Hall)
+                    .ThenInclude(h => h.Venue)
+            .Include(e => e.EventSessions)
+                .ThenInclude(s => s.Hall)
+                    .ThenInclude(h => h.Seats)
+            .Include(e => e.EventSessions)
+                .ThenInclude(s => s.TicketTypes)
+            .SingleOrDefaultAsync(e => e.Id == request.EventId, cancellationToken);
 
-        if (ev is null)
+        if (entity is null)
             return Result.Failure<EventDetailDto>(Error.NotFound("Event.NotFound", "Etkinlik bulunamadı."));
+
+        var nowUtc = DateTime.UtcNow;
+        var emptyUsedCounts = new Dictionary<Guid, int>();
+
+        var sessions = entity.EventSessions
+            .OrderBy(s => s.StartTime)
+            .Select(s =>
+            {
+                var sessionTicketTypes = s.TicketTypes.ToList();
+                var activeCategories = s.Hall.Seats
+                    .Where(seat => seat.IsActive)
+                    .Select(seat => seat.Category)
+                    .Distinct()
+                    .ToList();
+
+                var startingPrice = activeCategories
+                    .Select(cat => TicketPricingHelper.ResolveForSeat(
+                        s.BasePrice,
+                        cat,
+                        sessionTicketTypes,
+                        emptyUsedCounts,
+                        nowUtc))
+                    .Where(p => p.IsAvailableForSale)
+                    .Select(p => (decimal?)p.Price)
+                    .Min() ?? s.BasePrice;
+
+                return new EventSessionDto(
+                    s.Id,
+                    entity.Id,
+                    entity.Title,
+                    entity.Category,
+                    entity.DurationMinutes,
+                    s.Hall.Venue.Name,
+                    s.Hall.Venue.City,
+                    s.Hall.Name,
+                    s.StartTime,
+                    s.EndTime,
+                    startingPrice);
+            })
+            .ToList();
+
+        var ev = new EventDetailDto(
+            entity.Id,
+            entity.Title,
+            entity.Description,
+            entity.Category,
+            entity.DurationMinutes,
+            entity.MinimumAge,
+            entity.PosterUrl,
+            entity.Status.ToString(),
+            entity.OrganizerId,
+            sessions);
 
         await _cache.SetAsync(cacheKey, ev, TimeSpan.FromMinutes(5), cancellationToken);
         return Result.Success(ev);

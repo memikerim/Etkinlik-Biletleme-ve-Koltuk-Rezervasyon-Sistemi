@@ -1,4 +1,4 @@
-﻿namespace Ticketing.Application.Features.Tickets.Dtos;
+namespace Ticketing.Application.Features.Tickets.Dtos;
 
 public record MyTicketDto(
     Guid TicketId,
@@ -11,7 +11,9 @@ public record MyTicketDto(
     int SeatNumber,
     decimal FinalPrice,
     string Status,
-    DateTime IssuedAt);
+    DateTime IssuedAt,
+    Guid PaymentId = default,
+    string QrCode = "");
 
 public record ValidateTicketResponse(
     string Message,

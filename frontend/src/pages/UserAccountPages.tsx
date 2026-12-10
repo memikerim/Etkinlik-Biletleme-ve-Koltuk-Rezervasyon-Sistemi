@@ -1,16 +1,59 @@
+import { useState } from 'react';
 import { translateStatus } from '../utils/labels';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bell, CheckCheck, Heart, QrCode, Ticket, Trash2 } from 'lucide-react';
-import { favoritesApi, notificationsApi, reservationsApi, ticketsApi } from '../api/endpoints';
+import { QRCodeSVG } from 'qrcode.react';
+import { Bell, CheckCheck, Heart, Maximize2, RotateCcw, Ticket, Trash2, X } from 'lucide-react';
+import {
+  favoritesApi,
+  notificationsApi,
+  paymentsApi,
+  reservationsApi,
+  ticketsApi,
+} from '../api/endpoints';
 import { extractProblemMessage } from '../api/client';
 import { EmptyState, ErrorState, PageSkeleton } from '../components/States';
+import type { MyTicketDto } from '../types/api';
 
 export function MyTicketsPage() {
+  const queryClient = useQueryClient();
+  const [selectedQrTicket, setSelectedQrTicket] = useState<MyTicketDto | null>(null);
+  const [refundFeedback, setRefundFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+
   const { data = [], isLoading, isError, error, refetch } = useQuery({
     queryKey: ['my-tickets'],
     queryFn: ticketsApi.myTickets,
   });
+
+  const refundMutation = useMutation({
+    mutationFn: (paymentId: string) => paymentsApi.refund(paymentId),
+    onSuccess: () => {
+      setRefundFeedback({
+        type: 'success',
+        message: 'Bilet iadesi başarıyla tamamlandı. Koltuk tekrar satışa açıldı.',
+      });
+      queryClient.invalidateQueries({ queryKey: ['my-tickets'] });
+      queryClient.invalidateQueries({ queryKey: ['my-reservations'] });
+      queryClient.invalidateQueries({ queryKey: ['notifications'] });
+      queryClient.invalidateQueries({ queryKey: ['notifications', 'unread-count'] });
+    },
+    onError: (err) => {
+      setRefundFeedback({
+        type: 'error',
+        message: extractProblemMessage(err, 'İade işlemi gerçekleştirilemedi.'),
+      });
+    },
+  });
+
+  const handleRefund = (ticket: MyTicketDto) => {
+    if (!ticket.paymentId) return;
+    const confirmed = window.confirm(
+      `"${ticket.eventTitle}" (Sıra ${ticket.rowNumber} - Koltuk ${ticket.seatNumber}) biletini iade etmek istediğinize emin misiniz? Aynı ödemeye bağlı tüm biletler iade edilir.`,
+    );
+    if (!confirmed) return;
+    setRefundFeedback(null);
+    refundMutation.mutate(ticket.paymentId);
+  };
 
   if (isLoading) return <PageSkeleton />;
   if (isError) return <ErrorState message={extractProblemMessage(error)} onRetry={() => refetch()} />;
@@ -18,6 +61,20 @@ export function MyTicketsPage() {
   return (
     <div className="space-y-6">
       <h1 className="text-2xl font-bold text-slate-900">Biletlerim</h1>
+
+      {refundFeedback && (
+        <div
+          role="alert"
+          className={`rounded-xl border p-4 text-sm font-medium ${
+            refundFeedback.type === 'success'
+              ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+              : 'border-red-200 bg-red-50 text-red-700'
+          }`}
+        >
+          {refundFeedback.message}
+        </div>
+      )}
+
       {data.length === 0 ? (
         <EmptyState
           title="Henüz biletiniz yok"
@@ -33,49 +90,127 @@ export function MyTicketsPage() {
         />
       ) : (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          {data.map((ticket) => (
-            <div
-              key={ticket.ticketId}
-              className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
-            >
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <span className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-indigo-700">
-                    <Ticket className="h-3.5 w-3.5" />
-                    {translateStatus(ticket.status)}
-                  </span>
-                  <h2 className="mt-2 text-lg font-bold text-slate-900">{ticket.eventTitle}</h2>
-                  <p className="text-xs text-slate-500">
-                    {ticket.venueName} — {ticket.hallName}
-                  </p>
-                  <p className="mt-1 text-xs text-slate-600">
-                    {new Date(ticket.sessionStartTime).toLocaleString('tr-TR', {
-                      dateStyle: 'medium',
-                      timeStyle: 'short',
-                    })}
-                  </p>
-                </div>
-                <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-slate-100 text-slate-700">
-                  <QrCode className="h-7 w-7" />
-                </div>
-              </div>
+          {data.map((ticket) => {
+            const qrValue = ticket.qrCode?.trim() || ticket.ticketCode;
+            const canRefund =
+              ticket.status === 'Active' &&
+              Boolean(ticket.paymentId) &&
+              new Date(ticket.sessionStartTime) > new Date();
 
-              <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3 text-sm">
-                <span className="font-semibold text-slate-800">
-                  Sıra {ticket.rowNumber} &bull; Koltuk {ticket.seatNumber}
-                </span>
-                <span className="font-bold text-indigo-600">
-                  {ticket.finalPrice.toLocaleString('tr-TR', {
-                    style: 'currency',
-                    currency: 'TRY',
-                  })}
-                </span>
+            return (
+              <div
+                key={ticket.ticketId}
+                className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+              >
+                <div className="flex items-start justify-between gap-4">
+                  <div className="min-w-0">
+                    <span
+                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                        ticket.status === 'Active'
+                          ? 'bg-indigo-50 text-indigo-700'
+                          : ticket.status === 'Refunded'
+                            ? 'bg-amber-50 text-amber-700'
+                            : 'bg-slate-100 text-slate-600'
+                      }`}
+                    >
+                      <Ticket className="h-3.5 w-3.5" />
+                      {translateStatus(ticket.status)}
+                    </span>
+                    <h2 className="mt-2 text-lg font-bold text-slate-900">{ticket.eventTitle}</h2>
+                    <p className="text-xs text-slate-500">
+                      {ticket.venueName} — {ticket.hallName}
+                    </p>
+                    <p className="mt-1 text-xs text-slate-600">
+                      {new Date(ticket.sessionStartTime).toLocaleString('tr-TR', {
+                        dateStyle: 'medium',
+                        timeStyle: 'short',
+                      })}
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setSelectedQrTicket(ticket)}
+                    title="QR Kodu Büyüt"
+                    className="group relative flex shrink-0 flex-col items-center rounded-xl border border-slate-200 bg-white p-2 shadow-xs transition hover:border-indigo-300 hover:shadow-sm"
+                  >
+                    <QRCodeSVG value={qrValue} size={76} level="M" />
+                    <span className="mt-1 inline-flex items-center gap-1 text-[10px] font-semibold text-indigo-600">
+                      <Maximize2 className="h-3 w-3" />
+                      Büyüt
+                    </span>
+                  </button>
+                </div>
+
+                <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3 text-sm">
+                  <span className="font-semibold text-slate-800">
+                    Sıra {ticket.rowNumber} &bull; Koltuk {ticket.seatNumber}
+                  </span>
+                  <span className="font-bold text-indigo-600">
+                    {ticket.finalPrice.toLocaleString('tr-TR', {
+                      style: 'currency',
+                      currency: 'TRY',
+                    })}
+                  </span>
+                </div>
+
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                  <p className="rounded-lg bg-slate-50 px-3 py-1.5 font-mono text-xs text-slate-600">
+                    Kod: {ticket.ticketCode}
+                  </p>
+                  {canRefund && (
+                    <button
+                      type="button"
+                      disabled={refundMutation.isPending}
+                      onClick={() => handleRefund(ticket)}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-100 disabled:opacity-60"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" />
+                      İade Et
+                    </button>
+                  )}
+                </div>
               </div>
-              <p className="mt-2 rounded-lg bg-slate-50 px-3 py-1.5 font-mono text-xs text-slate-600">
-                Kod: {ticket.ticketCode}
-              </p>
+            );
+          })}
+        </div>
+      )}
+
+      {selectedQrTicket && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4"
+          onClick={() => setSelectedQrTicket(null)}
+        >
+          <div
+            className="w-full max-w-sm rounded-2xl bg-white p-6 text-center shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <h2 className="text-lg font-bold text-slate-900">Bilet QR Kodu</h2>
+              <button
+                type="button"
+                onClick={() => setSelectedQrTicket(null)}
+                aria-label="Kapat"
+                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+              >
+                <X className="h-5 w-5" />
+              </button>
             </div>
-          ))}
+            <p className="mt-1 text-sm font-semibold text-slate-800">{selectedQrTicket.eventTitle}</p>
+            <p className="text-xs text-slate-500">
+              Sıra {selectedQrTicket.rowNumber} &bull; Koltuk {selectedQrTicket.seatNumber}
+            </p>
+            <div className="my-5 flex justify-center rounded-xl border border-slate-200 bg-white p-4">
+              <QRCodeSVG
+                value={selectedQrTicket.qrCode?.trim() || selectedQrTicket.ticketCode}
+                size={220}
+                level="M"
+              />
+            </div>
+            <p className="rounded-lg bg-slate-50 px-3 py-2 font-mono text-xs font-semibold text-slate-700">
+              {selectedQrTicket.ticketCode}
+            </p>
+          </div>
         </div>
       )}
     </div>
@@ -107,41 +242,52 @@ export function MyReservationsPage() {
         />
       ) : (
         <div className="space-y-4">
-          {data.map((res) => (
-            <div
-              key={res.reservationId}
-              className="flex flex-col justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:flex-row sm:items-center"
-            >
-              <div>
-                <div className="flex items-center gap-2">
-                  <h2 className="font-bold text-slate-900">{res.eventTitle}</h2>
-                  <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700">
-                    {translateStatus(res.status)}
-                  </span>
+          {data.map((res) => {
+            const isActivePending = res.status === 'Pending' && new Date(res.expiresAt) > new Date();
+            return (
+              <div
+                key={res.reservationId}
+                className="flex flex-col justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:flex-row sm:items-center"
+              >
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h2 className="font-bold text-slate-900">{res.eventTitle}</h2>
+                    <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700">
+                      {translateStatus(res.status)}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-xs text-slate-500">
+                    Koltuklar: {res.items.map((i) => `${i.rowNumber}${i.seatNumber}`).join(', ')}
+                  </p>
+                  <p className="mt-1 text-xs text-slate-500">
+                    Son Geçerlilik: {new Date(res.expiresAt).toLocaleString('tr-TR')}
+                  </p>
                 </div>
-                <p className="mt-1 text-xs text-slate-500">
-                  Koltuklar: {res.items.map((i) => `${i.rowNumber}${i.seatNumber}`).join(', ')}
-                </p>
-                <p className="mt-1 text-xs text-slate-500">
-                  Son Geçerlilik: {new Date(res.expiresAt).toLocaleString('tr-TR')}
-                </p>
+                <div className="flex flex-wrap items-center gap-3">
+                  <span className="text-base font-bold text-indigo-600">
+                    {res.totalPrice.toLocaleString('tr-TR', { style: 'currency', currency: 'TRY' })}
+                  </span>
+                  {isActivePending && (
+                    <Link
+                      to={`/sessions/${res.sessionId}/seats?reservationId=${res.reservationId}`}
+                      className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700"
+                    >
+                      Ödemeye Devam Et
+                    </Link>
+                  )}
+                  {res.status === 'Pending' && (
+                    <button
+                      type="button"
+                      onClick={() => cancelMutation.mutate(res.reservationId)}
+                      className="rounded-lg border border-red-200 px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50"
+                    >
+                      İptal Et
+                    </button>
+                  )}
+                </div>
               </div>
-              <div className="flex items-center gap-3">
-                <span className="text-base font-bold text-indigo-600">
-                  {res.totalPrice.toLocaleString('tr-TR', { style: 'currency', currency: 'TRY' })}
-                </span>
-                {res.status === 'Pending' && (
-                  <button
-                    type="button"
-                    onClick={() => cancelMutation.mutate(res.reservationId)}
-                    className="rounded-lg border border-red-200 px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50"
-                  >
-                    İptal Et
-                  </button>
-                )}
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>

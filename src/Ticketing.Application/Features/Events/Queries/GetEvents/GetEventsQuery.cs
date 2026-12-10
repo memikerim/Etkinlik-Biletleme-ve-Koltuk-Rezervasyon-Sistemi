@@ -1,4 +1,4 @@
-﻿using MediatR;
+using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Ticketing.Application.Abstractions;
 using Ticketing.Application.Common.Models;
@@ -46,23 +46,27 @@ public sealed class GetEventsQueryHandler
 
         if (!string.IsNullOrWhiteSpace(request.Search))
         {
-            var term = request.Search.Trim().ToLower();
+            var termRaw = request.Search.Trim();
+            var term = termRaw.ToLower();
             query = query.Where(e =>
-                e.Title.ToLower().Contains(term) ||
-                e.Description.ToLower().Contains(term) ||
-                e.Category.ToLower().Contains(term));
+                e.Title.Contains(termRaw) || e.Title.ToLower().Contains(term) ||
+                e.Description.Contains(termRaw) || e.Description.ToLower().Contains(term) ||
+                e.Category.Contains(termRaw) || e.Category.ToLower().Contains(term));
         }
 
         if (!string.IsNullOrWhiteSpace(request.Category))
         {
-            var cat = request.Category.Trim().ToLower();
-            query = query.Where(e => e.Category.ToLower() == cat);
+            var catRaw = request.Category.Trim();
+            var cat = catRaw.ToLower();
+            query = query.Where(e => e.Category == catRaw || e.Category.ToLower() == cat);
         }
 
         if (!string.IsNullOrWhiteSpace(request.City))
         {
-            var city = request.City.Trim().ToLower();
-            query = query.Where(e => e.EventSessions.Any(s => s.Hall.Venue.City.ToLower() == city));
+            var cityRaw = request.City.Trim();
+            var city = cityRaw.ToLower();
+            query = query.Where(e => e.EventSessions.Any(s =>
+                s.Hall.Venue.City == cityRaw || s.Hall.Venue.City.ToLower() == city));
         }
 
         if (request.VenueId.HasValue)
