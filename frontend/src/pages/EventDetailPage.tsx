@@ -8,11 +8,50 @@ import { extractProblemMessage } from '../api/client';
 import { EmptyState, ErrorState, PageSkeleton } from '../components/States';
 import { useAuthStore } from '../store/authStore';
 
+function StarRatingDisplay({
+  rating,
+  size = 'md',
+  light = false,
+}: {
+  rating: number;
+  size?: 'sm' | 'md';
+  light?: boolean;
+}) {
+  const iconClass = size === 'sm' ? 'h-4 w-4' : 'h-5 w-5';
+  const emptyColor = light ? 'text-white/35' : 'text-slate-300';
+  const fillColor = light ? 'fill-amber-300 text-amber-300' : 'fill-amber-400 text-amber-400';
+
+  return (
+    <span
+      className="inline-flex items-center gap-0.5"
+      aria-label={`5 üzerinden ${rating.toFixed(1)} yıldız`}
+    >
+      {[1, 2, 3, 4, 5].map((star) => {
+        const fillPercent = Math.max(0, Math.min(100, (rating - (star - 1)) * 100));
+        return (
+          <span key={star} className={`relative inline-block ${iconClass}`}>
+            <Star className={`${iconClass} ${emptyColor}`} />
+            {fillPercent > 0 && (
+              <span
+                className="absolute inset-0 overflow-hidden"
+                style={{ width: `${fillPercent}%` }}
+              >
+                <Star className={`${iconClass} ${fillColor}`} />
+              </span>
+            )}
+          </span>
+        );
+      })}
+    </span>
+  );
+}
+
 export default function EventDetailPage() {
   const { id } = useParams<{ id: string }>();
   const queryClient = useQueryClient();
   const accessToken = useAuthStore((s) => s.accessToken);
   const [rating, setRating] = useState(5);
+  const [hoverRating, setHoverRating] = useState<number | null>(null);
   const [comment, setComment] = useState('');
   const [feedback, setFeedback] = useState<string | null>(null);
 
@@ -53,6 +92,7 @@ export default function EventDetailPage() {
     mutationFn: () => reviewsApi.create(id!, rating, comment),
     onSuccess: () => {
       setComment('');
+      setRating(5);
       setFeedback('Yorumunuz başarıyla kaydedildi.');
       queryClient.invalidateQueries({ queryKey: ['event', id, 'reviews'] });
     },
@@ -71,6 +111,8 @@ export default function EventDetailPage() {
     );
   }
 
+  const activeRating = hoverRating ?? rating;
+
   return (
     <div className="space-y-8">
       <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
@@ -81,16 +123,18 @@ export default function EventDetailPage() {
                 {event.category} &bull; {translateStatus(event.status)}
               </span>
               <h1 className="mt-3 text-3xl font-extrabold">{event.title}</h1>
-              <div className="mt-3 flex flex-wrap gap-4 text-sm text-indigo-100">
+              <div className="mt-3 flex flex-wrap items-center gap-4 text-sm text-indigo-100">
                 <span className="inline-flex items-center gap-1.5">
                   <Clock className="h-4 w-4" />
                   {event.durationMinutes} dakika
                 </span>
                 <span>{event.minimumAge > 0 ? `${event.minimumAge}+ Yaş Sınırı` : 'Tüm Yaşlar'}</span>
                 {reviewsData && reviewsData.totalReviews > 0 && (
-                  <span className="inline-flex items-center gap-1">
-                    <Star className="h-4 w-4 fill-amber-300 text-amber-300" />
-                    {reviewsData.averageRating.toFixed(1)} ({reviewsData.totalReviews} yorum)
+                  <span className="inline-flex items-center gap-2">
+                    <StarRatingDisplay rating={reviewsData.averageRating} size="sm" light />
+                    <span>
+                      {reviewsData.averageRating.toFixed(1)} ({reviewsData.totalReviews} yorum)
+                    </span>
                   </span>
                 )}
               </div>
@@ -170,13 +214,16 @@ export default function EventDetailPage() {
       </section>
 
       <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-xl font-bold text-slate-900">Değerlendirmeler</h2>
           {reviewsData && (
-            <span className="text-sm text-slate-500">
-              Ortalama: <strong>{reviewsData.averageRating.toFixed(1)}</strong> / 5 (
-              {reviewsData.totalReviews} yorum)
-            </span>
+            <div className="flex items-center gap-2 text-sm text-slate-600">
+              <StarRatingDisplay rating={reviewsData.averageRating} />
+              <span>
+                <strong className="text-slate-900">{reviewsData.averageRating.toFixed(1)}</strong> / 5 (
+                {reviewsData.totalReviews} yorum)
+              </span>
+            </div>
           )}
         </div>
 
@@ -188,22 +235,39 @@ export default function EventDetailPage() {
             }}
             className="space-y-3 rounded-xl bg-slate-50 p-4"
           >
-            <div className="flex items-center gap-3">
-              <label htmlFor="rating" className="text-sm font-medium text-slate-700">
-                Puan:
-              </label>
-              <select
-                id="rating"
-                value={rating}
-                onChange={(e) => setRating(Number(e.target.value))}
-                className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm"
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="text-sm font-medium text-slate-700">Puanınız:</span>
+              <div
+                className="flex items-center gap-1"
+                role="radiogroup"
+                aria-label="Yıldız puanı seçin"
+                onMouseLeave={() => setHoverRating(null)}
               >
-                {[5, 4, 3, 2, 1].map((n) => (
-                  <option key={n} value={n}>
-                    {n} Yıldız
-                  </option>
-                ))}
-              </select>
+                {[1, 2, 3, 4, 5].map((star) => {
+                  const isFilled = star <= activeRating;
+                  return (
+                    <button
+                      key={star}
+                      type="button"
+                      role="radio"
+                      aria-checked={rating === star}
+                      aria-label={`${star} yıldız`}
+                      onMouseEnter={() => setHoverRating(star)}
+                      onClick={() => setRating(star)}
+                      className="rounded p-0.5 transition-transform hover:scale-110 focus:outline-none focus:ring-2 focus:ring-indigo-300"
+                    >
+                      <Star
+                        className={`h-6 w-6 transition-colors ${
+                          isFilled
+                            ? 'fill-amber-400 text-amber-400'
+                            : 'text-slate-300 hover:text-amber-300'
+                        }`}
+                      />
+                    </button>
+                  );
+                })}
+              </div>
+              <span className="text-sm font-semibold text-slate-700">{activeRating} / 5</span>
             </div>
             <textarea
               rows={2}
@@ -228,12 +292,12 @@ export default function EventDetailPage() {
           <div className="divide-y divide-slate-100">
             {reviewsData.reviews.map((rev) => (
               <div key={rev.id} className="py-4">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2">
                   <span className="font-semibold text-slate-900">{rev.userFullName}</span>
-                  <span className="inline-flex items-center gap-1 text-sm font-semibold text-amber-500">
-                    <Star className="h-4 w-4 fill-current" />
-                    {rev.rating}
-                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <StarRatingDisplay rating={rev.rating} size="sm" />
+                    <span className="text-xs font-semibold text-slate-600">{rev.rating}/5</span>
+                  </div>
                 </div>
                 <p className="mt-1 text-sm text-slate-600">{rev.comment}</p>
               </div>

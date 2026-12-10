@@ -103,7 +103,8 @@ public static class DbSeeder
             Title = "Senfoni Orkestrası Özel Konseri",
             Description = "Yüksek eşzamanlılık testi için örnek konser etkinliği.",
             Category = "Konser",
-            DurationMinutes = 120
+            DurationMinutes = 120,
+            Status = EventStatus.Published
         };
 
         var startTime = DateTime.UtcNow.AddDays(7);
