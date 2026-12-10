@@ -98,6 +98,9 @@ export interface EventQueryParams {
   search?: string;
   city?: string;
   category?: string;
+  venueId?: string;
+  startDateFrom?: string;
+  startDateTo?: string;
   minPrice?: number;
   maxPrice?: number;
   maxMinimumAge?: number;

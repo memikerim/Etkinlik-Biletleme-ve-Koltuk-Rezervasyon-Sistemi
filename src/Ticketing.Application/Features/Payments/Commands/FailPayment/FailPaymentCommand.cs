@@ -1,4 +1,4 @@
-﻿using MediatR;
+using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Ticketing.Application.Abstractions;
 using Ticketing.Application.Features.Payments.Dtos;
@@ -65,6 +65,14 @@ public sealed class FailPaymentCommandHandler
 
         if (payment.Reservation.Status == ReservationStatus.Pending)
             payment.Reservation.Status = ReservationStatus.Cancelled;
+
+        _context.Notifications.Add(new Ticketing.Domain.Entities.Notification
+        {
+            UserId = payment.UserId,
+            Type = "PaymentFailed",
+            Title = "Ödeme Başarısız",
+            Message = $"Ödemeniz tamamlanamadı ({payment.FailureReason}). Rezervasyonunuz iptal edildi ve seçili koltuklar serbest bırakıldı."
+        });
 
         await _context.SaveChangesAsync(cancellationToken);
 

@@ -6,13 +6,14 @@ import {
   Clock,
   Flame,
   MapPin,
-  Music,
   Search,
+  SlidersHorizontal,
   Sparkles,
+  Tag,
   Ticket,
   Users,
 } from 'lucide-react';
-import { eventsApi } from '../api/endpoints';
+import { eventsApi, venuesApi } from '../api/endpoints';
 import { EmptyState, ErrorState, PageSkeleton } from '../components/States';
 import { extractProblemMessage } from '../api/client';
 import type { EventSummaryDto } from '../types/api';
@@ -107,6 +108,15 @@ export default function EventsPage() {
   const [search, setSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('');
   const [selectedCity, setSelectedCity] = useState('');
+  const [selectedVenueId, setSelectedVenueId] = useState('');
+  const [startDateFrom, setStartDateFrom] = useState('');
+  const [startDateTo, setStartDateTo] = useState('');
+  const [minPrice, setMinPrice] = useState('');
+  const [maxPrice, setMaxPrice] = useState('');
+  const [maxMinimumAge, setMaxMinimumAge] = useState('');
+  const [statusFilter, setStatusFilter] = useState('Published');
+  const [sortOption, setSortOption] = useState('createdAt:desc');
+  const [showAdvanced, setShowAdvanced] = useState(false);
   const [pageNumber, setPageNumber] = useState(1);
 
   const categoriesQuery = useQuery({
@@ -119,19 +129,51 @@ export default function EventsPage() {
     queryFn: eventsApi.getCities,
   });
 
+  const venuesQuery = useQuery({
+    queryKey: ['venues-public'],
+    queryFn: venuesApi.list,
+    retry: false,
+  });
+
   const popularQuery = useQuery({
     queryKey: ['popular-events'],
     queryFn: () => eventsApi.getPopular(3),
   });
 
+  const [sortBy, sortDirection] = sortOption.split(':') as [string, 'asc' | 'desc'];
+
   const eventsQuery = useQuery({
-    queryKey: ['events', { search, selectedCategory, selectedCity, pageNumber }],
+    queryKey: [
+      'events',
+      {
+        search,
+        selectedCategory,
+        selectedCity,
+        selectedVenueId,
+        startDateFrom,
+        startDateTo,
+        minPrice,
+        maxPrice,
+        maxMinimumAge,
+        statusFilter,
+        sortOption,
+        pageNumber,
+      },
+    ],
     queryFn: () =>
       eventsApi.list({
         search: search.trim() || undefined,
         category: selectedCategory || undefined,
         city: selectedCity || undefined,
-        status: 'Published',
+        venueId: selectedVenueId || undefined,
+        startDateFrom: startDateFrom ? new Date(`${startDateFrom}T00:00:00`).toISOString() : undefined,
+        startDateTo: startDateTo ? new Date(`${startDateTo}T23:59:59`).toISOString() : undefined,
+        minPrice: minPrice !== '' ? Number(minPrice) : undefined,
+        maxPrice: maxPrice !== '' ? Number(maxPrice) : undefined,
+        maxMinimumAge: maxMinimumAge !== '' ? Number(maxMinimumAge) : undefined,
+        status: statusFilter || undefined,
+        sortBy,
+        sortDirection,
         pageNumber,
         pageSize: 9,
       }),
@@ -139,8 +181,37 @@ export default function EventsPage() {
 
   const categories = categoriesQuery.data ?? [];
   const cities = citiesQuery.data ?? [];
+  const venues = venuesQuery.data ?? [];
   const popularEvents = popularQuery.data ?? [];
-  const hasActiveFilter = Boolean(search.trim() || selectedCategory || selectedCity);
+
+  const hasActiveFilter = Boolean(
+    search.trim() ||
+      selectedCategory ||
+      selectedCity ||
+      selectedVenueId ||
+      startDateFrom ||
+      startDateTo ||
+      minPrice !== '' ||
+      maxPrice !== '' ||
+      maxMinimumAge !== '' ||
+      statusFilter !== 'Published' ||
+      sortOption !== 'createdAt:desc',
+  );
+
+  const resetFilters = () => {
+    setSearch('');
+    setSelectedCategory('');
+    setSelectedCity('');
+    setSelectedVenueId('');
+    setStartDateFrom('');
+    setStartDateTo('');
+    setMinPrice('');
+    setMaxPrice('');
+    setMaxMinimumAge('');
+    setStatusFilter('Published');
+    setSortOption('createdAt:desc');
+    setPageNumber(1);
+  };
 
   return (
     <div className="space-y-10 pb-12">
@@ -149,7 +220,7 @@ export default function EventsPage() {
         <div className="pointer-events-none absolute -right-20 -top-20 h-64 w-64 rounded-full bg-indigo-200/35 blur-3xl" />
         <div className="pointer-events-none absolute -bottom-24 left-1/3 h-64 w-64 rounded-full bg-amber-200/30 blur-3xl" />
 
-        <div className="relative z-10 mx-auto max-w-3xl text-center">
+        <div className="relative z-10 mx-auto max-w-4xl text-center">
           <span className="inline-flex items-center gap-1.5 rounded-full border border-indigo-200 bg-white/90 px-3.5 py-1 text-xs font-semibold text-indigo-700 shadow-xs">
             <Sparkles className="h-3.5 w-3.5" />
             Canlı Koltuk Seçimi & Anında QR Bilet
@@ -164,58 +235,203 @@ export default function EventsPage() {
           </p>
 
           {/* Search & Filter Bar */}
-          <div className="mt-7 grid grid-cols-1 gap-3 rounded-2xl border border-slate-200/90 bg-white p-2.5 shadow-md sm:grid-cols-12">
-            <div className="relative sm:col-span-6">
-              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-              <input
-                type="text"
-                value={search}
-                onChange={(e) => {
-                  setSearch(e.target.value);
-                  setPageNumber(1);
-                }}
-                aria-label="Etkinlik ara" placeholder="Etkinlik, sanatçı veya konser ara..."
-                className="w-full rounded-xl border border-transparent bg-slate-50 py-2.5 pl-10 pr-3 text-sm text-slate-900 outline-none transition focus:border-indigo-300 focus:bg-white"
-              />
+          <div className="mt-7 rounded-2xl border border-slate-200/90 bg-white p-2.5 shadow-md">
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-12">
+              <div className="relative sm:col-span-5">
+                <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <input
+                  type="text"
+                  value={search}
+                  onChange={(e) => {
+                    setSearch(e.target.value);
+                    setPageNumber(1);
+                  }}
+                  aria-label="Etkinlik ara"
+                  placeholder="Etkinlik, sanatçı veya konser ara..."
+                  className="w-full rounded-xl border border-transparent bg-slate-50 py-2.5 pl-10 pr-3 text-sm text-slate-900 outline-none transition focus:border-indigo-300 focus:bg-white"
+                />
+              </div>
+
+              <div className="relative sm:col-span-3">
+                <MapPin className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <select
+                  aria-label="Şehir filtresi"
+                  value={selectedCity}
+                  onChange={(e) => {
+                    setSelectedCity(e.target.value);
+                    setPageNumber(1);
+                  }}
+                  className="w-full appearance-none rounded-xl border border-transparent bg-slate-50 py-2.5 pl-9 pr-3 text-sm text-slate-700 outline-none transition focus:border-indigo-300 focus:bg-white"
+                >
+                  <option value="">Tüm Şehirler</option>
+                  {cities.map((city) => (
+                    <option key={city} value={city}>
+                      {city}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="relative sm:col-span-2">
+                <Tag className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <select
+                  aria-label="Kategori filtresi"
+                  value={selectedCategory}
+                  onChange={(e) => {
+                    setSelectedCategory(e.target.value);
+                    setPageNumber(1);
+                  }}
+                  className="w-full appearance-none rounded-xl border border-transparent bg-slate-50 py-2.5 pl-9 pr-3 text-sm text-slate-700 outline-none transition focus:border-indigo-300 focus:bg-white"
+                >
+                  <option value="">Tüm Kategoriler</option>
+                  {categories.map((cat) => (
+                    <option key={cat} value={cat}>
+                      {cat}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="sm:col-span-2">
+                <button
+                  type="button"
+                  onClick={() => setShowAdvanced((v) => !v)}
+                  className={`flex w-full items-center justify-center gap-1.5 rounded-xl py-2.5 text-sm font-semibold transition ${
+                    showAdvanced
+                      ? 'bg-indigo-600 text-white'
+                      : 'bg-slate-100 text-slate-700 hover:bg-indigo-50 hover:text-indigo-700'
+                  }`}
+                >
+                  <SlidersHorizontal className="h-4 w-4" />
+                  Filtreler
+                </button>
+              </div>
             </div>
 
-            <div className="relative sm:col-span-3">
-              <MapPin className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-              <select
-                value={selectedCity}
-                onChange={(e) => {
-                  setSelectedCity(e.target.value);
-                  setPageNumber(1);
-                }}
-                className="w-full appearance-none rounded-xl border border-transparent bg-slate-50 py-2.5 pl-9 pr-3 text-sm text-slate-700 outline-none transition focus:border-indigo-300 focus:bg-white"
-              >
-                <option value="">Tüm Şehirler</option>
-                {cities.map((city) => (
-                  <option key={city} value={city}>
-                    {city}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="relative sm:col-span-3">
-              <Music className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-              <select
-                value={selectedCategory}
-                onChange={(e) => {
-                  setSelectedCategory(e.target.value);
-                  setPageNumber(1);
-                }}
-                className="w-full appearance-none rounded-xl border border-transparent bg-slate-50 py-2.5 pl-9 pr-3 text-sm text-slate-700 outline-none transition focus:border-indigo-300 focus:bg-white"
-              >
-                <option value="">Tüm Kategoriler</option>
-                {categories.map((cat) => (
-                  <option key={cat} value={cat}>
-                    {cat}
-                  </option>
-                ))}
-              </select>
-            </div>
+            {showAdvanced && (
+              <div className="mt-3 grid grid-cols-1 gap-3 border-t border-slate-100 pt-3 text-left sm:grid-cols-2 lg:grid-cols-4">
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-500">Başlangıç Tarihi</label>
+                  <input
+                    type="date"
+                    value={startDateFrom}
+                    onChange={(e) => {
+                      setStartDateFrom(e.target.value);
+                      setPageNumber(1);
+                    }}
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-800 outline-none focus:border-indigo-300 focus:bg-white"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-500">Bitiş Tarihi</label>
+                  <input
+                    type="date"
+                    value={startDateTo}
+                    onChange={(e) => {
+                      setStartDateTo(e.target.value);
+                      setPageNumber(1);
+                    }}
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-800 outline-none focus:border-indigo-300 focus:bg-white"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-500">Min. Fiyat (₺)</label>
+                  <input
+                    type="number"
+                    min={0}
+                    placeholder="0"
+                    value={minPrice}
+                    onChange={(e) => {
+                      setMinPrice(e.target.value);
+                      setPageNumber(1);
+                    }}
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-800 outline-none focus:border-indigo-300 focus:bg-white"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-500">Maks. Fiyat (₺)</label>
+                  <input
+                    type="number"
+                    min={0}
+                    placeholder="5000"
+                    value={maxPrice}
+                    onChange={(e) => {
+                      setMaxPrice(e.target.value);
+                      setPageNumber(1);
+                    }}
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-800 outline-none focus:border-indigo-300 focus:bg-white"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-500">Mekân</label>
+                  <select
+                    value={selectedVenueId}
+                    onChange={(e) => {
+                      setSelectedVenueId(e.target.value);
+                      setPageNumber(1);
+                    }}
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-800 outline-none focus:border-indigo-300 focus:bg-white"
+                  >
+                    <option value="">Tüm Mekânlar</option>
+                    {venues.map((v) => (
+                      <option key={v.id} value={v.id}>
+                        {v.name} ({v.city})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-500">Yaş Sınırı</label>
+                  <select
+                    value={maxMinimumAge}
+                    onChange={(e) => {
+                      setMaxMinimumAge(e.target.value);
+                      setPageNumber(1);
+                    }}
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-800 outline-none focus:border-indigo-300 focus:bg-white"
+                  >
+                    <option value="">Fark Etmez</option>
+                    <option value="0">Sadece Tüm Yaşlar</option>
+                    <option value="7">7+ ve altı</option>
+                    <option value="13">13+ ve altı</option>
+                    <option value="16">16+ ve altı</option>
+                    <option value="18">18+ ve altı</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-500">Satış Durumu</label>
+                  <select
+                    value={statusFilter}
+                    onChange={(e) => {
+                      setStatusFilter(e.target.value);
+                      setPageNumber(1);
+                    }}
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-800 outline-none focus:border-indigo-300 focus:bg-white"
+                  >
+                    <option value="Published">Satışta (Yayında)</option>
+                    <option value="Completed">Tamamlananlar</option>
+                    <option value="Cancelled">İptal Edilenler</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-500">Sıralama</label>
+                  <select
+                    value={sortOption}
+                    onChange={(e) => {
+                      setSortOption(e.target.value);
+                      setPageNumber(1);
+                    }}
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-800 outline-none focus:border-indigo-300 focus:bg-white"
+                  >
+                    <option value="createdAt:desc">En Yeni</option>
+                    <option value="startDate:asc">En Yakın Tarih</option>
+                    <option value="price:asc">Fiyat: Artan</option>
+                    <option value="price:desc">Fiyat: Azalan</option>
+                    <option value="title:asc">İsme Göre (A-Z)</option>
+                  </select>
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Quick Category Pills */}
@@ -293,12 +509,7 @@ export default function EventsPage() {
           {hasActiveFilter && (
             <button
               type="button"
-              onClick={() => {
-                setSearch('');
-                setSelectedCategory('');
-                setSelectedCity('');
-                setPageNumber(1);
-              }}
+              onClick={resetFilters}
               className="rounded-xl border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50"
             >
               Filtreleri Temizle
