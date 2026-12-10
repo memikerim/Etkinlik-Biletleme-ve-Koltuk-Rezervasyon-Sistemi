@@ -95,6 +95,7 @@ export interface EventDetailDto {
 }
 
 export interface EventQueryParams {
+  organizerId?: string;
   search?: string;
   city?: string;
   category?: string;
@@ -427,4 +428,8 @@ export interface UpdateEventRequest {
   durationMinutes: number;
   minimumAge: number;
   posterUrl?: string | null;
+}
+export interface EventOrganizerOptionDto {
+  id: string;
+  name: string;
 }

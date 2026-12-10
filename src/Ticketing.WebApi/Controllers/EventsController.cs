@@ -1,4 +1,4 @@
-﻿using MediatR;
+using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -14,6 +14,7 @@ using Ticketing.Application.Features.Events.Dtos;
 using Ticketing.Application.Features.Events.Queries.GetEventById;
 using Ticketing.Application.Features.Events.Queries.GetEventCategories;
 using Ticketing.Application.Features.Events.Queries.GetEventCities;
+using Ticketing.Application.Features.Events.Queries.GetEventOrganizers;
 using Ticketing.Application.Features.Events.Queries.GetEvents;
 using Ticketing.Application.Features.Events.Queries.GetPopularEvents;
 using Ticketing.Application.Features.Events.Queries.GetPublishedSessions;
@@ -72,6 +73,13 @@ public class EventsController : BaseApiController
     public async Task<ActionResult<List<string>>> GetCities(CancellationToken cancellationToken)
     {
         var result = await _sender.Send(new GetEventCitiesQuery(), cancellationToken);
+        return result.IsSuccess ? Ok(result.Value) : HandleFailure(result);
+    }
+
+    [HttpGet("organizers")]
+    public async Task<ActionResult<List<EventOrganizerOptionDto>>> GetOrganizers(CancellationToken cancellationToken)
+    {
+        var result = await _sender.Send(new GetEventOrganizersQuery(), cancellationToken);
         return result.IsSuccess ? Ok(result.Value) : HandleFailure(result);
     }
 

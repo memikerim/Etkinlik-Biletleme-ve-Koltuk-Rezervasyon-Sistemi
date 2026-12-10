@@ -1,4 +1,4 @@
-﻿using MediatR;
+using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Ticketing.Application.Common.Security;
@@ -7,6 +7,8 @@ using Ticketing.Application.Features.Tickets.Dtos;
 using Ticketing.Application.Features.Tickets.Queries.GetMyTickets;
 
 namespace Ticketing.WebApi.Controllers;
+
+public sealed record ValidateTicketRequest(string TicketCode);
 
 [Route("api/v1/tickets")]
 [Authorize]
@@ -27,6 +29,16 @@ public class TicketsController : BaseApiController
             return Unauthorized();
 
         var result = await _sender.Send(new GetMyTicketsQuery(userId.Value), cancellationToken);
+        return result.IsSuccess ? Ok(result.Value) : HandleFailure(result);
+    }
+
+    [HttpPost("validate")]
+    [Authorize(Policy = Policies.AdminOnly)]
+    public async Task<ActionResult<ValidateTicketResponse>> ValidateTicketBody(
+        [FromBody] ValidateTicketRequest request,
+        CancellationToken cancellationToken)
+    {
+        var result = await _sender.Send(new ValidateTicketCommand(request.TicketCode), cancellationToken);
         return result.IsSuccess ? Ok(result.Value) : HandleFailure(result);
     }
 

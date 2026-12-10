@@ -109,6 +109,7 @@ export default function EventsPage() {
   const [selectedCategory, setSelectedCategory] = useState('');
   const [selectedCity, setSelectedCity] = useState('');
   const [selectedVenueId, setSelectedVenueId] = useState('');
+  const [selectedOrganizerId, setSelectedOrganizerId] = useState('');
   const [startDateFrom, setStartDateFrom] = useState('');
   const [startDateTo, setStartDateTo] = useState('');
   const [minPrice, setMinPrice] = useState('');
@@ -127,6 +128,12 @@ export default function EventsPage() {
   const citiesQuery = useQuery({
     queryKey: ['event-cities'],
     queryFn: eventsApi.getCities,
+  });
+
+  const organizersQuery = useQuery({
+    queryKey: ['event-organizers'],
+    queryFn: eventsApi.getOrganizers,
+    retry: false,
   });
 
   const venuesQuery = useQuery({
@@ -150,6 +157,7 @@ export default function EventsPage() {
         selectedCategory,
         selectedCity,
         selectedVenueId,
+        selectedOrganizerId,
         startDateFrom,
         startDateTo,
         minPrice,
@@ -166,6 +174,7 @@ export default function EventsPage() {
         category: selectedCategory || undefined,
         city: selectedCity || undefined,
         venueId: selectedVenueId || undefined,
+        organizerId: selectedOrganizerId || undefined,
         startDateFrom: startDateFrom ? new Date(`${startDateFrom}T00:00:00`).toISOString() : undefined,
         startDateTo: startDateTo ? new Date(`${startDateTo}T23:59:59`).toISOString() : undefined,
         minPrice: minPrice !== '' ? Number(minPrice) : undefined,
@@ -182,6 +191,7 @@ export default function EventsPage() {
   const categories = categoriesQuery.data ?? [];
   const cities = citiesQuery.data ?? [];
   const venues = venuesQuery.data ?? [];
+  const organizers = organizersQuery.data ?? [];
   const popularEvents = popularQuery.data ?? [];
 
   const hasActiveFilter = Boolean(
@@ -189,6 +199,7 @@ export default function EventsPage() {
       selectedCategory ||
       selectedCity ||
       selectedVenueId ||
+      selectedOrganizerId ||
       startDateFrom ||
       startDateTo ||
       minPrice !== '' ||
@@ -203,6 +214,7 @@ export default function EventsPage() {
     setSelectedCategory('');
     setSelectedCity('');
     setSelectedVenueId('');
+    setSelectedOrganizerId('');
     setStartDateFrom('');
     setStartDateTo('');
     setMinPrice('');
@@ -376,6 +388,24 @@ export default function EventsPage() {
                     {venues.map((v) => (
                       <option key={v.id} value={v.id}>
                         {v.name} ({v.city})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-500">Organizatör</label>
+                  <select
+                    value={selectedOrganizerId}
+                    onChange={(e) => {
+                      setSelectedOrganizerId(e.target.value);
+                      setPageNumber(1);
+                    }}
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-800 outline-none focus:border-indigo-300 focus:bg-white"
+                  >
+                    <option value="">Tüm Organizatörler</option>
+                    {organizers.map((org) => (
+                      <option key={org.id} value={org.id}>
+                        {org.name}
                       </option>
                     ))}
                   </select>

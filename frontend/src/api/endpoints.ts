@@ -7,6 +7,7 @@ import type {
   CreateEventRequest,
   CreateEventSessionRequest,
   EventDetailDto,
+  EventOrganizerOptionDto,
   EventQueryParams,
   EventReviewsResponse,
   EventSessionDto,
@@ -66,6 +67,7 @@ export const eventsApi = {
   getCategories: () =>
     apiClient.get<string[]>('/api/v1/events/categories').then((r) => r.data),
   getCities: () => apiClient.get<string[]>('/api/v1/events/cities').then((r) => r.data),
+  getOrganizers: () => apiClient.get<EventOrganizerOptionDto[]>('/api/v1/events/organizers').then((r) => r.data),
   getPopular: (limit = 6) =>
     apiClient
       .get<EventSummaryDto[]>('/api/v1/events/popular', { params: { limit } })
@@ -130,7 +132,7 @@ export const ticketsApi = {
   myTickets: () => apiClient.get<MyTicketDto[]>('/api/v1/tickets/my').then((r) => r.data),
   validate: (ticketCode: string) =>
     apiClient
-      .post<ValidateTicketResponse>(`/api/v1/tickets/validate/${encodeURIComponent(ticketCode)}`)
+      .post<ValidateTicketResponse>('/api/v1/tickets/validate', { ticketCode })
       .then((r) => r.data),
 };
 

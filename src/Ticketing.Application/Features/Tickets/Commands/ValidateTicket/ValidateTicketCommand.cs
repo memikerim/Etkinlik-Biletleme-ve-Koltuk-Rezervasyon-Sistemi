@@ -1,4 +1,4 @@
-﻿using FluentValidation;
+using FluentValidation;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Ticketing.Application.Abstractions;
@@ -15,8 +15,8 @@ public sealed class ValidateTicketCommandValidator : AbstractValidator<ValidateT
     public ValidateTicketCommandValidator()
     {
         RuleFor(x => x.TicketCode)
-            .NotEmpty().WithMessage("Bilet kodu zorunludur.")
-            .MaximumLength(50).WithMessage("Geçersiz bilet kodu formatı.");
+            .NotEmpty().WithMessage("Bilet kodu veya QR verisi zorunludur.")
+            .MaximumLength(500).WithMessage("Geçersiz bilet kodu formatı.");
     }
 }
 
@@ -34,11 +34,15 @@ public sealed class ValidateTicketCommandHandler
         ValidateTicketCommand request,
         CancellationToken cancellationToken)
     {
+        var code = request.TicketCode.Trim();
+
         var ticket = await _context.Tickets
             .Include(t => t.Seat)
             .Include(t => t.Session)
                 .ThenInclude(s => s.Event)
-            .FirstOrDefaultAsync(t => t.TicketCode == request.TicketCode, cancellationToken);
+            .FirstOrDefaultAsync(
+                t => t.TicketCode == code || (t.QrCode != null && t.QrCode == code),
+                cancellationToken);
 
         if (ticket is null)
             return Result.Failure<ValidateTicketResponse>(

@@ -41,6 +41,7 @@ public sealed class GetEventsQueryHandler
     {
         var pageNumber = request.PageNumber < 1 ? 1 : request.PageNumber;
         var pageSize = Math.Clamp(request.PageSize, 1, 100);
+        var nowUtc = DateTime.UtcNow;
 
         var query = _context.Events.AsNoTracking();
 
@@ -75,27 +76,58 @@ public sealed class GetEventsQueryHandler
         if (request.OrganizerId.HasValue)
             query = query.Where(e => e.OrganizerId == request.OrganizerId.Value);
 
-        if (request.StartDateFrom.HasValue)
-        {
-            var fromUtc = request.StartDateFrom.Value.Kind == DateTimeKind.Utc
+        DateTime? fromUtc = request.StartDateFrom.HasValue
+            ? (request.StartDateFrom.Value.Kind == DateTimeKind.Utc
                 ? request.StartDateFrom.Value
-                : request.StartDateFrom.Value.ToUniversalTime();
-            query = query.Where(e => e.EventSessions.Any(s => s.StartTime >= fromUtc));
-        }
+                : request.StartDateFrom.Value.ToUniversalTime())
+            : null;
 
-        if (request.StartDateTo.HasValue)
-        {
-            var toUtc = request.StartDateTo.Value.Kind == DateTimeKind.Utc
+        DateTime? toUtc = request.StartDateTo.HasValue
+            ? (request.StartDateTo.Value.Kind == DateTimeKind.Utc
                 ? request.StartDateTo.Value
-                : request.StartDateTo.Value.ToUniversalTime();
-            query = query.Where(e => e.EventSessions.Any(s => s.StartTime <= toUtc));
+                : request.StartDateTo.Value.ToUniversalTime())
+            : null;
+
+        if (fromUtc.HasValue || toUtc.HasValue)
+        {
+            query = query.Where(e => e.EventSessions.Any(s =>
+                (!fromUtc.HasValue || s.StartTime >= fromUtc.Value) &&
+                (!toUtc.HasValue || s.StartTime <= toUtc.Value)));
         }
 
         if (request.MinPrice.HasValue)
-            query = query.Where(e => e.EventSessions.Any(s => s.BasePrice >= request.MinPrice.Value));
+        {
+            var minPrice = request.MinPrice.Value;
+            query = query.Where(e => e.EventSessions.Any(s =>
+                (s.TicketTypes.Any(t => t.IsActive && t.SaleStart <= nowUtc && t.SaleEnd >= nowUtc)
+                    ? s.TicketTypes
+                        .Where(t => t.IsActive && t.SaleStart <= nowUtc && t.SaleEnd >= nowUtc)
+                        .Min(t => t.Price)
+                    : s.Hall.Seats.Any(seat => seat.IsActive)
+                        ? s.Hall.Seats
+                            .Where(seat => seat.IsActive)
+                            .Min(seat =>
+                                seat.Category == SeatCategory.Balcony ? s.BasePrice * 0.8m :
+                                seat.Category == SeatCategory.Vip ? s.BasePrice * 1.5m : s.BasePrice)
+                        : s.BasePrice) >= minPrice));
+        }
 
         if (request.MaxPrice.HasValue)
-            query = query.Where(e => e.EventSessions.Any(s => s.BasePrice <= request.MaxPrice.Value));
+        {
+            var maxPrice = request.MaxPrice.Value;
+            query = query.Where(e => e.EventSessions.Any(s =>
+                (s.TicketTypes.Any(t => t.IsActive && t.SaleStart <= nowUtc && t.SaleEnd >= nowUtc)
+                    ? s.TicketTypes
+                        .Where(t => t.IsActive && t.SaleStart <= nowUtc && t.SaleEnd >= nowUtc)
+                        .Min(t => t.Price)
+                    : s.Hall.Seats.Any(seat => seat.IsActive)
+                        ? s.Hall.Seats
+                            .Where(seat => seat.IsActive)
+                            .Min(seat =>
+                                seat.Category == SeatCategory.Balcony ? s.BasePrice * 0.8m :
+                                seat.Category == SeatCategory.Vip ? s.BasePrice * 1.5m : s.BasePrice)
+                        : s.BasePrice) <= maxPrice));
+        }
 
         if (request.MaxMinimumAge.HasValue)
             query = query.Where(e => e.MinimumAge <= request.MaxMinimumAge.Value);
@@ -116,8 +148,30 @@ public sealed class GetEventsQueryHandler
                 ? query.OrderBy(e => e.EventSessions.Min(s => (DateTime?)s.StartTime) ?? DateTime.MaxValue)
                 : query.OrderByDescending(e => e.EventSessions.Max(s => (DateTime?)s.StartTime) ?? DateTime.MinValue),
             "price" => isAsc
-                ? query.OrderBy(e => e.EventSessions.Min(s => (decimal?)s.BasePrice) ?? decimal.MaxValue)
-                : query.OrderByDescending(e => e.EventSessions.Max(s => (decimal?)s.BasePrice) ?? 0m),
+                ? query.OrderBy(e => e.EventSessions.Min(s => (decimal?)(
+                    s.TicketTypes.Any(t => t.IsActive && t.SaleStart <= nowUtc && t.SaleEnd >= nowUtc)
+                        ? s.TicketTypes
+                            .Where(t => t.IsActive && t.SaleStart <= nowUtc && t.SaleEnd >= nowUtc)
+                            .Min(t => t.Price)
+                        : s.Hall.Seats.Any(seat => seat.IsActive)
+                            ? s.Hall.Seats
+                                .Where(seat => seat.IsActive)
+                                .Min(seat =>
+                                    seat.Category == SeatCategory.Balcony ? s.BasePrice * 0.8m :
+                                    seat.Category == SeatCategory.Vip ? s.BasePrice * 1.5m : s.BasePrice)
+                            : s.BasePrice)) ?? decimal.MaxValue)
+                : query.OrderByDescending(e => e.EventSessions.Max(s => (decimal?)(
+                    s.TicketTypes.Any(t => t.IsActive && t.SaleStart <= nowUtc && t.SaleEnd >= nowUtc)
+                        ? s.TicketTypes
+                            .Where(t => t.IsActive && t.SaleStart <= nowUtc && t.SaleEnd >= nowUtc)
+                            .Min(t => t.Price)
+                        : s.Hall.Seats.Any(seat => seat.IsActive)
+                            ? s.Hall.Seats
+                                .Where(seat => seat.IsActive)
+                                .Min(seat =>
+                                    seat.Category == SeatCategory.Balcony ? s.BasePrice * 0.8m :
+                                    seat.Category == SeatCategory.Vip ? s.BasePrice * 1.5m : s.BasePrice)
+                            : s.BasePrice)) ?? 0m),
             _ => isAsc ? query.OrderBy(e => e.CreatedAt) : query.OrderByDescending(e => e.CreatedAt)
         };
 
