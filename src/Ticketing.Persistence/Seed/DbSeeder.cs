@@ -22,19 +22,46 @@ public static class DbSeeder
 
         if (await context.Users.AnyAsync())
         {
-            var draftSeedEvents = await context.Events
-                .Where(e => e.Title == "Senfoni Orkestrası Özel Konseri" && e.Status == EventStatus.Draft)
-                .ToListAsync();
-            if (draftSeedEvents.Count > 0)
+            var existingOrganizer = await context.Users
+                .FirstOrDefaultAsync(u => u.Role == UserRole.Organizer);
+
+            if (existingOrganizer is null)
             {
-                foreach (var draftEvent in draftSeedEvents)
-                    draftEvent.Status = EventStatus.Published;
+                existingOrganizer = new User
+                {
+                    Email = "organizer@ticketing.com",
+                    PasswordHash = passwordHasher.Hash("Organizer123!"),
+                    FirstName = "Kültür Sanat",
+                    LastName = "Organizasyon",
+                    Role = UserRole.Organizer
+                };
+                context.Users.Add(existingOrganizer);
                 await context.SaveChangesAsync();
             }
+
+            var seedEventsToUpdate = await context.Events
+                .Where(e =>
+                    e.Title == "Senfoni Orkestrası Özel Konseri" &&
+                    (e.Status == EventStatus.Draft || e.OrganizerId == null))
+                .ToListAsync();
+
+            if (seedEventsToUpdate.Count > 0)
+            {
+                foreach (var seedEvent in seedEventsToUpdate)
+                {
+                    if (seedEvent.Status == EventStatus.Draft)
+                        seedEvent.Status = EventStatus.Published;
+
+                    if (seedEvent.OrganizerId is null)
+                        seedEvent.OrganizerId = existingOrganizer.Id;
+                }
+                await context.SaveChangesAsync();
+            }
+
             return;
         }
 
-        // 1. Kullanıcılar (Admin & Müşteri)
+        // 1. Kullanıcılar (Admin, Organizatör & Müşteri)
         var admin = new User
         {
             Email = "admin@ticketing.com",
@@ -42,6 +69,15 @@ public static class DbSeeder
             FirstName = "Sistem",
             LastName = "Yöneticisi",
             Role = UserRole.Admin
+        };
+
+        var organizer = new User
+        {
+            Email = "organizer@ticketing.com",
+            PasswordHash = passwordHasher.Hash("Organizer123!"),
+            FirstName = "Kültür Sanat",
+            LastName = "Organizasyon",
+            Role = UserRole.Organizer
         };
 
         var customer = new User
@@ -53,7 +89,8 @@ public static class DbSeeder
             Role = UserRole.Customer
         };
 
-        context.Users.AddRange(admin, customer);
+        context.Users.AddRange(admin, organizer, customer);
+        await context.SaveChangesAsync();
 
         // 2. Mekan ve Salon
         var venue = new Venue
@@ -104,7 +141,8 @@ public static class DbSeeder
             Description = "Yüksek eşzamanlılık testi için örnek konser etkinliği.",
             Category = "Konser",
             DurationMinutes = 120,
-            Status = EventStatus.Published
+            Status = EventStatus.Published,
+            OrganizerId = organizer.Id
         };
 
         var startTime = DateTime.UtcNow.AddDays(7);
