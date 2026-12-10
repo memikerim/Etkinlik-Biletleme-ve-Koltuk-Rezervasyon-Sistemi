@@ -1,3 +1,5 @@
+using System.Security.Claims;
+using Microsoft.EntityFrameworkCore;
 using System.Text;
 using System.Text.Json;
 using System.Threading.RateLimiting;
@@ -265,6 +267,34 @@ try
                 ValidIssuer = jwtSettings.Issuer,
                 ValidAudience = jwtSettings.Audience,
                 IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSettings.Secret))
+            };
+            options.Events = new JwtBearerEvents
+            {
+                OnTokenValidated = async context =>
+                {
+                    var sub = context.Principal?.FindFirstValue(System.IdentityModel.Tokens.Jwt.JwtRegisteredClaimNames.Sub)
+                              ?? context.Principal?.FindFirstValue(ClaimTypes.NameIdentifier);
+                    var tokenStamp = context.Principal?.FindFirstValue(JwtProvider.PasswordStampClaimType);
+
+                    if (!Guid.TryParse(sub, out var userId) || string.IsNullOrWhiteSpace(tokenStamp))
+                    {
+                        context.Fail("Oturum geçersiz.");
+                        return;
+                    }
+
+                    var db = context.HttpContext.RequestServices.GetRequiredService<IAppDbContext>();
+                    var currentHash = await db.Users
+                        .AsNoTracking()
+                        .Where(u => u.Id == userId)
+                        .Select(u => u.PasswordHash)
+                        .SingleOrDefaultAsync(context.HttpContext.RequestAborted);
+
+                    if (currentHash is null ||
+                        !string.Equals(JwtProvider.ComputePasswordStamp(currentHash), tokenStamp, StringComparison.Ordinal))
+                    {
+                        context.Fail("Parola değiştirildiği için oturum sonlandırıldı.");
+                    }
+                }
             };
         });
 
