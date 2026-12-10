@@ -22,12 +22,13 @@ public static class DbSeeder
 
         if (await context.Users.AnyAsync())
         {
-            var existingOrganizer = await context.Users
-                .FirstOrDefaultAsync(u => u.Role == UserRole.Organizer);
+            var organizer1 = await context.Users
+                .FirstOrDefaultAsync(u => u.Email == "organizer@ticketing.com")
+                ?? await context.Users.FirstOrDefaultAsync(u => u.Role == UserRole.Organizer);
 
-            if (existingOrganizer is null)
+            if (organizer1 is null)
             {
-                existingOrganizer = new User
+                organizer1 = new User
                 {
                     Email = "organizer@ticketing.com",
                     PasswordHash = passwordHasher.Hash("Organizer123!"),
@@ -35,7 +36,7 @@ public static class DbSeeder
                     LastName = "Organizasyon",
                     Role = UserRole.Organizer
                 };
-                context.Users.Add(existingOrganizer);
+                context.Users.Add(organizer1);
                 await context.SaveChangesAsync();
             }
 
@@ -53,15 +54,68 @@ public static class DbSeeder
                         seedEvent.Status = EventStatus.Published;
 
                     if (seedEvent.OrganizerId is null)
-                        seedEvent.OrganizerId = existingOrganizer.Id;
+                        seedEvent.OrganizerId = organizer1.Id;
                 }
                 await context.SaveChangesAsync();
+            }
+
+            var organizer2 = await context.Users
+                .FirstOrDefaultAsync(u => u.Email == "organizer2@ticketing.com");
+
+            if (organizer2 is null)
+            {
+                organizer2 = new User
+                {
+                    Email = "organizer2@ticketing.com",
+                    PasswordHash = passwordHasher.Hash("Organizer123!"),
+                    FirstName = "Sahne Sanatları",
+                    LastName = "Yapım",
+                    Role = UserRole.Organizer
+                };
+                context.Users.Add(organizer2);
+                await context.SaveChangesAsync();
+            }
+
+            var secondEventExists = await context.Events
+                .AnyAsync(e => e.OrganizerId == organizer2.Id && e.Status == EventStatus.Published);
+
+            if (!secondEventExists)
+            {
+                var existingHall = await context.Halls.FirstOrDefaultAsync();
+                if (existingHall is not null)
+                {
+                    var secondEvent = new Event
+                    {
+                        Title = "Klasik Tiyatro Gecesi",
+                        Description = "Sahne Sanatları Yapım tarafından düzenlenen özel tiyatro gösterimi.",
+                        Category = "Tiyatro",
+                        DurationMinutes = 95,
+                        MinimumAge = 13,
+                        Status = EventStatus.Published,
+                        OrganizerId = organizer2.Id
+                    };
+
+                    var secondStart = DateTime.UtcNow.AddDays(10);
+                    var secondSession = new EventSession
+                    {
+                        Event = secondEvent,
+                        HallId = existingHall.Id,
+                        StartTime = secondStart,
+                        EndTime = secondStart.AddMinutes(95),
+                        BasePrice = 350.00m,
+                        Status = SessionStatus.Published
+                    };
+
+                    context.Events.Add(secondEvent);
+                    context.EventSessions.Add(secondSession);
+                    await context.SaveChangesAsync();
+                }
             }
 
             return;
         }
 
-        // 1. Kullanıcılar (Admin, Organizatör & Müşteri)
+        // 1. Kullanıcılar (Admin, Organizatörler & Müşteri)
         var admin = new User
         {
             Email = "admin@ticketing.com",
@@ -80,6 +134,15 @@ public static class DbSeeder
             Role = UserRole.Organizer
         };
 
+        var secondOrganizer = new User
+        {
+            Email = "organizer2@ticketing.com",
+            PasswordHash = passwordHasher.Hash("Organizer123!"),
+            FirstName = "Sahne Sanatları",
+            LastName = "Yapım",
+            Role = UserRole.Organizer
+        };
+
         var customer = new User
         {
             Email = "user@ticketing.com",
@@ -89,7 +152,7 @@ public static class DbSeeder
             Role = UserRole.Customer
         };
 
-        context.Users.AddRange(admin, organizer, customer);
+        context.Users.AddRange(admin, organizer, secondOrganizer, customer);
         await context.SaveChangesAsync();
 
         // 2. Mekan ve Salon
@@ -134,7 +197,7 @@ public static class DbSeeder
         }
         context.Seats.AddRange(seats);
 
-        // 4. Örnek Etkinlik ve Yayındaki Seans
+        // 4. Örnek Etkinlikler ve Yayındaki Seanslar
         var ev = new Event
         {
             Title = "Senfoni Orkestrası Özel Konseri",
@@ -156,8 +219,30 @@ public static class DbSeeder
             Status = SessionStatus.Published
         };
 
-        context.Events.Add(ev);
-        context.EventSessions.Add(session);
+        var ev2 = new Event
+        {
+            Title = "Klasik Tiyatro Gecesi",
+            Description = "Sahne Sanatları Yapım tarafından düzenlenen özel tiyatro gösterimi.",
+            Category = "Tiyatro",
+            DurationMinutes = 95,
+            MinimumAge = 13,
+            Status = EventStatus.Published,
+            OrganizerId = secondOrganizer.Id
+        };
+
+        var startTime2 = DateTime.UtcNow.AddDays(10);
+        var session2 = new EventSession
+        {
+            Event = ev2,
+            Hall = hall,
+            StartTime = startTime2,
+            EndTime = startTime2.AddMinutes(95),
+            BasePrice = 350.00m,
+            Status = SessionStatus.Published
+        };
+
+        context.Events.AddRange(ev, ev2);
+        context.EventSessions.AddRange(session, session2);
 
         await context.SaveChangesAsync();
     }
