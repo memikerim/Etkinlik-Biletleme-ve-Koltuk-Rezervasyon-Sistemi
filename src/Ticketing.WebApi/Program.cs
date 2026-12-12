@@ -331,6 +331,7 @@ try
         {
             c.SwaggerEndpoint("/swagger/v1/swagger.json", "Biletleme Sistemi API v1");
         });
+        app.MapGet("/", () => Results.Redirect("/swagger")).ExcludeFromDescription();
     }
 
     if (app.Environment.IsDevelopment())
