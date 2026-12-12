@@ -65,6 +65,9 @@ export interface EventSummaryDto {
   posterUrl?: string | null;
   status: string;
   sessionCount: number;
+  nextSessionDate?: string | null;
+  city?: string | null;
+  minPrice?: number | null;
 }
 
 export interface EventSessionDto {

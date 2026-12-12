@@ -589,7 +589,7 @@ export default function SeatSelectionPage() {
               to="/my-tickets"
               className="rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700"
             >
-              Biletlerime Git
+              QR Biletlerimi Aç
             </Link>
             <Link
               to="/"
@@ -723,7 +723,8 @@ export default function SeatSelectionPage() {
               </div>
 
               <div className="mt-4">
-                <p className="text-sm font-semibold text-slate-900">{data.hallName}</p>
+                <p className="text-sm font-bold text-slate-900">{data.eventTitle}</p>
+                <p className="mt-0.5 text-xs font-medium text-slate-600">{data.hallName}</p>
                 <p className="text-xs text-slate-500">
                   {new Date(data.startTime).toLocaleString('tr-TR', {
                     dateStyle: 'medium',

@@ -32,6 +32,28 @@ function getGradient(category: string) {
 }
 
 function EventCard({ event, featured = false }: { event: EventSummaryDto; featured?: boolean }) {
+  const formattedDate = event.nextSessionDate
+    ? new Date(event.nextSessionDate).toLocaleDateString('tr-TR', {
+        day: 'numeric',
+        month: 'long',
+      })
+    : null;
+
+  const formattedMinPrice =
+    typeof event.minPrice === 'number'
+      ? new Intl.NumberFormat('tr-TR', {
+          style: 'currency',
+          currency: 'TRY',
+          maximumFractionDigits: 0,
+        }).format(event.minPrice)
+      : null;
+
+  const highlightParts = [
+    formattedDate,
+    event.city,
+    formattedMinPrice ? `${formattedMinPrice}’den başlayan` : null,
+  ].filter(Boolean);
+
   return (
     <Link
       to={`/events/${event.id}`}
@@ -80,7 +102,12 @@ function EventCard({ event, featured = false }: { event: EventSummaryDto; featur
           <h3 className="line-clamp-2 text-lg font-bold tracking-tight text-slate-900 transition-colors group-hover:text-indigo-600">
             {event.title}
           </h3>
-          <div className="mt-3 flex flex-wrap items-center gap-3 text-xs text-slate-500">
+          {highlightParts.length > 0 && (
+            <p className="mt-2 text-xs font-semibold text-indigo-700">
+              {highlightParts.join(' · ')}
+            </p>
+          )}
+          <div className="mt-2.5 flex flex-wrap items-center gap-3 text-xs text-slate-500">
             <span className="inline-flex items-center gap-1">
               <Clock className="h-3.5 w-3.5 text-slate-400" />
               {event.durationMinutes} dk
@@ -93,7 +120,14 @@ function EventCard({ event, featured = false }: { event: EventSummaryDto; featur
         </div>
 
         <div className="mt-5 flex items-center justify-between border-t border-slate-100 pt-4">
-          <span className="text-xs font-medium text-emerald-700">Anlık Koltuk Seçimi</span>
+          {formattedMinPrice ? (
+            <span className="text-xs font-bold text-slate-800">
+              {formattedMinPrice}
+              <span className="font-normal text-slate-500">’den başlayan</span>
+            </span>
+          ) : (
+            <span className="text-xs font-medium text-emerald-700">Anlık Koltuk Seçimi</span>
+          )}
           <span className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-50 px-3.5 py-2 text-xs font-semibold text-indigo-700 transition-colors group-hover:bg-indigo-600 group-hover:text-white">
             <Ticket className="h-3.5 w-3.5" />
             Bilet Al
@@ -103,7 +137,6 @@ function EventCard({ event, featured = false }: { event: EventSummaryDto; featur
     </Link>
   );
 }
-
 export default function EventsPage() {
   const [search, setSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('');

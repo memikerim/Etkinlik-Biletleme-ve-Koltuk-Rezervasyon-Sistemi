@@ -177,19 +177,72 @@ public sealed class GetEventsQueryHandler
 
         var totalCount = await query.CountAsync(cancellationToken);
 
-        var items = await query
+        var rawItems = await query
             .Skip((pageNumber - 1) * pageSize)
             .Take(pageSize)
-            .Select(e => new EventSummaryDto(
+            .Select(e => new
+            {
                 e.Id,
                 e.Title,
                 e.Category,
                 e.DurationMinutes,
                 e.MinimumAge,
                 e.PosterUrl,
-                e.Status.ToString(),
-                e.EventSessions.Count))
+                Status = e.Status.ToString(),
+                Sessions = e.EventSessions.Select(s => new
+                {
+                    s.StartTime,
+                    s.BasePrice,
+                    City = s.Hall.Venue.City,
+                    ActiveTicketPrices = s.TicketTypes
+                        .Where(t => t.IsActive && t.SaleStart <= nowUtc && t.SaleEnd >= nowUtc)
+                        .Select(t => t.Price)
+                        .ToList(),
+                    ActiveSeatCategories = s.Hall.Seats
+                        .Where(seat => seat.IsActive)
+                        .Select(seat => seat.Category)
+                        .Distinct()
+                        .ToList()
+                }).ToList()
+            })
             .ToListAsync(cancellationToken);
+
+        var items = rawItems.Select(x =>
+        {
+            var nextSession = x.Sessions
+                .Where(s => s.StartTime >= nowUtc)
+                .OrderBy(s => s.StartTime)
+                .FirstOrDefault()
+                ?? x.Sessions.OrderBy(s => s.StartTime).FirstOrDefault();
+
+            decimal? minPrice = null;
+            if (x.Sessions.Count > 0)
+            {
+                minPrice = x.Sessions.Min(s =>
+                    s.ActiveTicketPrices.Count > 0
+                        ? s.ActiveTicketPrices.Min()
+                        : s.ActiveSeatCategories.Count > 0
+                            ? s.ActiveSeatCategories.Min(cat =>
+                                cat == SeatCategory.Balcony ? s.BasePrice * 0.8m :
+                                cat == SeatCategory.Vip ? s.BasePrice * 1.5m : s.BasePrice)
+                            : s.BasePrice);
+            }
+
+            return new EventSummaryDto(
+                x.Id,
+                x.Title,
+                x.Category,
+                x.DurationMinutes,
+                x.MinimumAge,
+                x.PosterUrl,
+                x.Status,
+                x.Sessions.Count)
+            {
+                NextSessionDate = nextSession?.StartTime,
+                City = nextSession?.City,
+                MinPrice = minPrice
+            };
+        }).ToList();
 
         return Result.Success(PagedResult<EventSummaryDto>.Create(items, pageNumber, pageSize, totalCount));
     }

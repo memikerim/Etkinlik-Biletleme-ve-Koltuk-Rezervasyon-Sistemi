@@ -1,4 +1,4 @@
-﻿namespace Ticketing.Application.Features.Events.Dtos;
+namespace Ticketing.Application.Features.Events.Dtos;
 
 public record EventSummaryDto(
     Guid Id,
@@ -8,7 +8,12 @@ public record EventSummaryDto(
     int MinimumAge,
     string? PosterUrl,
     string Status,
-    int SessionCount);
+    int SessionCount)
+{
+    public DateTime? NextSessionDate { get; init; }
+    public string? City { get; init; }
+    public decimal? MinPrice { get; init; }
+}
 
 public record EventDetailDto(
     Guid Id,
