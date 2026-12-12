@@ -32,22 +32,77 @@ public sealed class GetPopularEventsQueryHandler
         if (cached is not null)
             return Result.Success(cached);
 
-        var events = await _context.Events
+        var nowUtc = DateTime.UtcNow;
+
+        var rawEvents = await _context.Events
             .AsNoTracking()
             .Where(e => e.Status == EventStatus.Published)
             .OrderByDescending(e => e.EventSessions.SelectMany(s => s.Tickets).Count(t => t.Status == TicketStatus.Active || t.Status == TicketStatus.Used))
             .ThenByDescending(e => e.EventSessions.Count)
             .Take(limit)
-            .Select(e => new EventSummaryDto(
+            .Select(e => new
+            {
                 e.Id,
                 e.Title,
                 e.Category,
                 e.DurationMinutes,
                 e.MinimumAge,
                 e.PosterUrl,
-                e.Status.ToString(),
-                e.EventSessions.Count))
+                Status = e.Status.ToString(),
+                Sessions = e.EventSessions.Select(s => new
+                {
+                    s.StartTime,
+                    s.BasePrice,
+                    City = s.Hall.Venue.City,
+                    ActiveTicketPrices = s.TicketTypes
+                        .Where(t => t.IsActive && t.SaleStart <= nowUtc && t.SaleEnd >= nowUtc)
+                        .Select(t => t.Price)
+                        .ToList(),
+                    ActiveSeatCategories = s.Hall.Seats
+                        .Where(seat => seat.IsActive)
+                        .Select(seat => seat.Category)
+                        .Distinct()
+                        .ToList()
+                }).ToList()
+            })
             .ToListAsync(cancellationToken);
+
+        var events = rawEvents.Select(x =>
+        {
+            var nextSession = x.Sessions
+                .Where(s => s.StartTime >= nowUtc)
+                .OrderBy(s => s.StartTime)
+                .FirstOrDefault()
+                ?? x.Sessions.OrderBy(s => s.StartTime).FirstOrDefault();
+
+            decimal? minPrice = null;
+            if (x.Sessions.Count > 0)
+            {
+                minPrice = x.Sessions.Min(s =>
+                    s.ActiveTicketPrices.Count > 0
+                        ? s.ActiveTicketPrices.Min()
+                        : s.ActiveSeatCategories.Count > 0
+                            ? s.ActiveSeatCategories.Min(cat =>
+                                cat == SeatCategory.Balcony ? s.BasePrice * 0.8m :
+                                cat == SeatCategory.Vip ? s.BasePrice * 1.5m : s.BasePrice)
+                            : s.BasePrice);
+            }
+
+            return new EventSummaryDto(
+                x.Id,
+                x.Title,
+                x.Category,
+                x.DurationMinutes,
+                x.MinimumAge,
+                x.PosterUrl,
+                x.Status,
+                x.Sessions.Count)
+            {
+                NextSessionDate = nextSession?.StartTime,
+                City = nextSession?.City,
+                MinPrice = minPrice
+            };
+        }).ToList();
 
         await _cache.SetAsync(cacheKey, events, TimeSpan.FromMinutes(5), cancellationToken);
         return Result.Success(events);

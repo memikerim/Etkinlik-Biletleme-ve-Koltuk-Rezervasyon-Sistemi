@@ -48,11 +48,7 @@ function EventCard({ event, featured = false }: { event: EventSummaryDto; featur
         }).format(event.minPrice)
       : null;
 
-  const highlightParts = [
-    formattedDate,
-    event.city,
-    formattedMinPrice ? `${formattedMinPrice}’den başlayan` : null,
-  ].filter(Boolean);
+  const highlightParts = [formattedDate, event.city].filter(Boolean);
 
   return (
     <Link
