@@ -463,6 +463,9 @@ export function NotificationsPage() {
     setDownloadingFile(fileName);
     try {
       const blob = await reportsApi.downloadExport(fileName);
+      if (!blob || blob.size === 0) {
+        throw new Error('Empty export file');
+      }
       const url = window.URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
@@ -471,8 +474,14 @@ export function NotificationsPage() {
       link.click();
       link.remove();
       window.URL.revokeObjectURL(url);
-    } catch (err) {
-      setDownloadError(extractProblemMessage(err, 'Rapor dosyası indirilemedi.'));
+    } catch (err: unknown) {
+      const status = (err as { response?: { status?: number } })?.response?.status;
+      const msg =
+        status === 404
+          ? 'Bu eski rapor dosyası sunucuda bulunamadı (sunucu yeniden başladığında geçici dosyalar temizlenir). Organizatör panelinden yeni bir CSV raporu oluşturabilirsiniz.'
+          : extractProblemMessage(err, 'Rapor dosyası indirilemedi.');
+      setDownloadError(msg);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     } finally {
       setDownloadingFile(null);
     }

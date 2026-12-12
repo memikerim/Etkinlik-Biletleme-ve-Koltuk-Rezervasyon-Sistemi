@@ -34,11 +34,31 @@ function formatMoney(v: number) {
   return new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY' }).format(v);
 }
 
+function extractUserIdFromToken(token: string | null): string | null {
+  if (!token) return null;
+  try {
+    const parts = token.split('.');
+    if (parts.length < 2) return null;
+    const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+    const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), '=');
+    const payload = JSON.parse(atob(padded)) as Record<string, unknown>;
+    const id =
+      payload.sub ??
+      payload.nameid ??
+      payload['http://schemas.xmlsoap.org/ws/2005/05/identity/claims/nameidentifier'];
+    return typeof id === 'string' && id.trim().length > 0 ? id : null;
+  } catch {
+    return null;
+  }
+}
+
 export default function OrganizerDashboardPage() {
   const queryClient = useQueryClient();
+  const accessToken = useAuthStore((s) => s.accessToken);
   const user = useAuthStore((s) => s.user);
   const role = useAuthStore((s) => s.role);
   const isAdmin = role === 'Admin';
+  const organizerId = user?.id ?? extractUserIdFromToken(accessToken);
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [lastExportFile, setLastExportFile] = useState<string | null>(null);
   const [downloadingExport, setDownloadingExport] = useState(false);
@@ -66,14 +86,14 @@ export default function OrganizerDashboardPage() {
   });
 
   const eventsQuery = useQuery({
-    queryKey: ['organizer-events', isAdmin ? 'all' : user?.id ?? 'pending'],
+    queryKey: ['organizer-events', isAdmin ? 'all' : organizerId ?? 'missing'],
     queryFn: () =>
       eventsApi.list({
         pageNumber: 1,
         pageSize: 50,
-        ...(isAdmin ? {} : { organizerId: user!.id }),
+        ...(isAdmin || !organizerId ? {} : { organizerId }),
       }),
-    enabled: isAdmin || Boolean(user?.id),
+    enabled: isAdmin || Boolean(organizerId),
   });
 
   const selectedEventDetailQuery = useQuery({
@@ -210,6 +230,10 @@ export default function OrganizerDashboardPage() {
           }
         }
       }
+      setFeedback({
+        type: 'err',
+        text: 'CSV dosyası indirilemedi veya henüz hazır değil. Birkaç saniye sonra tekrar deneyin ya da yeni rapor oluşturun.',
+      });
       return false;
     } finally {
       setDownloadingExport(false);
@@ -267,7 +291,7 @@ export default function OrganizerDashboardPage() {
     createSessionMutation.mutate();
   };
 
-  if (dashboardQuery.isLoading || (!isAdmin && !user?.id) || eventsQuery.isLoading) return <PageSkeleton />;
+  if (dashboardQuery.isLoading || eventsQuery.isLoading) return <PageSkeleton />;
   if (dashboardQuery.isError) {
     return (
       <ErrorState
