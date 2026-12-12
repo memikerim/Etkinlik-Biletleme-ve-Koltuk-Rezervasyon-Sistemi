@@ -36,6 +36,8 @@ function formatMoney(v: number) {
 export default function OrganizerDashboardPage() {
   const queryClient = useQueryClient();
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const [lastExportFile, setLastExportFile] = useState<string | null>(null);
+  const [downloadingExport, setDownloadingExport] = useState(false);
 
   // Yeni / Düzenle Etkinlik Formu
   const [editingEventId, setEditingEventId] = useState<string | null>(null);
@@ -177,14 +179,44 @@ export default function OrganizerDashboardPage() {
     onError: (err) => setFeedback({ type: 'err', text: extractProblemMessage(err) }),
   });
 
+  const triggerCsvDownload = async (fileName: string, maxAttempts = 6) => {
+    setDownloadingExport(true);
+    try {
+      for (let attempt = 0; attempt < maxAttempts; attempt++) {
+        try {
+          const blob = await reportsApi.downloadExport(fileName);
+          const url = window.URL.createObjectURL(blob);
+          const link = document.createElement('a');
+          link.href = url;
+          link.download = fileName;
+          document.body.appendChild(link);
+          link.click();
+          link.remove();
+          window.URL.revokeObjectURL(url);
+          return true;
+        } catch {
+          if (attempt < maxAttempts - 1) {
+            await new Promise((r) => window.setTimeout(r, 1500));
+          }
+        }
+      }
+      return false;
+    } finally {
+      setDownloadingExport(false);
+    }
+  };
+
   const exportMutation = useMutation({
     mutationFn: (format: 'csv' | 'excel' | 'pdf') =>
       reportsApi.exportReport('sales-summary', format),
     onSuccess: (res) => {
+      const fileName = `${res.reportType}-${res.exportId.replace(/-/g, '')}.csv`;
+      setLastExportFile(fileName);
       setFeedback({
         type: 'ok',
         text: res.message || `Rapor dışa aktarma talebi alındı (${res.format?.toUpperCase()} • ${res.status}).`,
       });
+      void triggerCsvDownload(fileName, 6);
     },
     onError: (err) => setFeedback({ type: 'err', text: extractProblemMessage(err) }),
   });
@@ -281,7 +313,18 @@ export default function OrganizerDashboardPage() {
           ) : (
             <XCircle className="h-4 w-4 shrink-0" />
           )}
-          <span>{feedback.text}</span>
+          <span className="flex-1">{feedback.text}</span>
+          {feedback.type === 'ok' && lastExportFile && (
+            <button
+              type="button"
+              disabled={downloadingExport}
+              onClick={() => void triggerCsvDownload(lastExportFile, 3)}
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-800 disabled:opacity-50"
+            >
+              <Download className="h-3.5 w-3.5" />
+              {downloadingExport ? 'İndiriliyor...' : 'CSV Dosyasını İndir'}
+            </button>
+          )}
         </div>
       )}
 

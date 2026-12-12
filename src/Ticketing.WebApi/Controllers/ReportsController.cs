@@ -1,4 +1,4 @@
-﻿using MediatR;
+using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Ticketing.Application.Common.Security;
@@ -112,5 +112,24 @@ public class ReportsController : BaseApiController
 
         var result = await _sender.Send(command, cancellationToken);
         return result.IsSuccess ? Accepted(result.Value) : HandleFailure(result);
+    }
+
+    [HttpGet("exports/{fileName}")]
+    public async Task<IActionResult> DownloadExport(string fileName, CancellationToken cancellationToken)
+    {
+        var safeName = Path.GetFileName(fileName);
+        if (string.IsNullOrWhiteSpace(safeName) ||
+            !safeName.EndsWith(".csv", StringComparison.OrdinalIgnoreCase))
+        {
+            return BadRequest("Geçersiz rapor dosya adı.");
+        }
+
+        var exportDir = Path.Combine(AppContext.BaseDirectory, "exports");
+        var filePath = Path.Combine(exportDir, safeName);
+        if (!System.IO.File.Exists(filePath))
+            return NotFound("Rapor dosyası henüz hazır değil veya bulunamadı.");
+
+        var bytes = await System.IO.File.ReadAllBytesAsync(filePath, cancellationToken);
+        return File(bytes, "text/csv; charset=utf-8", safeName);
     }
 }

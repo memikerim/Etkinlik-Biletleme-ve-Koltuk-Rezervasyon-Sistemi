@@ -406,6 +406,8 @@ export default function SeatSelectionPage() {
 
   const data = availabilityQuery.data;
   const countdown = reservation ? formatRemaining(reservation.expiresAt, nowMs) : null;
+  const remainingSeconds = reservation ? Math.max(0, Math.floor((new Date(reservation.expiresAt).getTime() - nowMs) / 1000)) : null;
+  const isExpiringSoon = remainingSeconds !== null && remainingSeconds > 0 && remainingSeconds <= 120;
   const summaryTotal = reservation
     ? reservation.totalPrice
     : selectedSeats.reduce((acc, s) => acc + s.price, 0);
@@ -474,6 +476,13 @@ export default function SeatSelectionPage() {
           </button>
         </div>
       </div>
+
+      {isExpiringSoon && (
+        <div className="flex items-center gap-3 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-900">
+          <Clock className="h-4 w-4 shrink-0 text-rose-600" />
+          <span>Rezervasyon sürenizin dolmasına 2 dakikadan az kaldı. Ödemeyi tamamlayın veya süreyi uzatın.</span>
+        </div>
+      )}
 
       {alertMessage && (
         <div className="flex items-center gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-900">

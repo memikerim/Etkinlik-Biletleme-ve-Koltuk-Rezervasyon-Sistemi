@@ -192,6 +192,8 @@ export const reportsApi = {
     apiClient.get<OrganizerDashboardDto>('/api/v1/reports/organizer-dashboard').then((r) => r.data),
   adminDashboard: () =>
     apiClient.get<AdminDashboardDto>('/api/v1/reports/admin-dashboard').then((r) => r.data),
+  downloadExport: (fileName: string) =>
+    apiClient.get<Blob>('/api/v1/reports/exports/' + encodeURIComponent(fileName), { responseType: 'blob' }).then((r) => r.data),
   exportReport: (reportType: string, format: 'csv' | 'excel' | 'pdf') =>
     apiClient
       .post<ExportReportResponse>('/api/v1/reports/export', { reportType, format })

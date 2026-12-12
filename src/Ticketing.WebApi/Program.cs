@@ -378,12 +378,12 @@ try
     recurringJobs.AddOrUpdate<IOutboxProcessor>(
         "process-outbox-messages",
         job => job.ProcessPendingMessagesAsync(CancellationToken.None),
-        Cron.Minutely);
+        "*/15 * * * * *");
 
     recurringJobs.AddOrUpdate<IReservationExpirationJob>(
         "expire-pending-reservations",
         job => job.ExpirePendingReservationsAsync(CancellationToken.None),
-        Cron.Minutely);
+        "*/15 * * * * *");
 
     recurringJobs.AddOrUpdate<IUpcomingEventReminderJob>(
         "upcoming-event-reminders",
