@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { translateStatus } from '../utils/labels';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -220,10 +220,45 @@ export function MyTicketsPage() {
 
 export function MyReservationsPage() {
   const queryClient = useQueryClient();
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const syncedExpiredIdsRef = useRef<Set<string>>(new Set());
+
   const { data = [], isLoading, isError, error, refetch } = useQuery({
     queryKey: ['my-reservations'],
     queryFn: reservationsApi.myReservations,
+    refetchInterval: (query) => {
+      const list = query.state.data;
+      return Array.isArray(list) && list.some((r) => r.status === 'Pending') ? 5_000 : false;
+    },
   });
+
+  const hasPending = data.some((r) => r.status === 'Pending');
+
+  useEffect(() => {
+    if (!hasPending) return;
+    const id = window.setInterval(() => setNowMs(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [hasPending]);
+
+  useEffect(() => {
+    const newlyExpired = data.filter(
+      (r) =>
+        r.status === 'Pending' &&
+        new Date(r.expiresAt).getTime() <= nowMs &&
+        !syncedExpiredIdsRef.current.has(r.reservationId),
+    );
+    if (newlyExpired.length === 0) return;
+
+    newlyExpired.forEach((r) => syncedExpiredIdsRef.current.add(r.reservationId));
+
+    void Promise.allSettled(
+      newlyExpired.map((r) => reservationsApi.syncExpiry(r.reservationId)),
+    ).then(() => {
+      queryClient.invalidateQueries({ queryKey: ['my-reservations'] });
+      queryClient.invalidateQueries({ queryKey: ['notifications'] });
+      queryClient.invalidateQueries({ queryKey: ['unread-notifications'] });
+    });
+  }, [data, nowMs, queryClient]);
 
   const cancelMutation = useMutation({
     mutationFn: reservationsApi.cancel,
@@ -244,7 +279,11 @@ export function MyReservationsPage() {
       ) : (
         <div className="space-y-4">
           {data.map((res) => {
-            const isActivePending = res.status === 'Pending' && new Date(res.expiresAt) > new Date();
+            const isExpiredLocally =
+              res.status === 'Pending' && new Date(res.expiresAt).getTime() <= nowMs;
+            const displayStatus = isExpiredLocally ? 'Expired' : res.status;
+            const isActivePending = res.status === 'Pending' && !isExpiredLocally;
+
             return (
               <div
                 key={res.reservationId}
@@ -254,7 +293,7 @@ export function MyReservationsPage() {
                   <div className="flex items-center gap-2">
                     <h2 className="font-bold text-slate-900">{res.eventTitle}</h2>
                     <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700">
-                      {translateStatus(res.status)}
+                      {translateStatus(displayStatus)}
                     </span>
                   </div>
                   <p className="mt-1 text-xs text-slate-500">
@@ -276,7 +315,7 @@ export function MyReservationsPage() {
                       Ödemeye Devam Et
                     </Link>
                   )}
-                  {res.status === 'Pending' && (
+                  {isActivePending && (
                     <button
                       type="button"
                       onClick={() => cancelMutation.mutate(res.reservationId)}
@@ -294,7 +333,6 @@ export function MyReservationsPage() {
     </div>
   );
 }
-
 export function FavoritesPage() {
   const queryClient = useQueryClient();
   const { data = [], isLoading, isError, error, refetch } = useQuery({
