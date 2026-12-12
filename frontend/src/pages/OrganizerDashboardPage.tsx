@@ -28,6 +28,7 @@ import { eventsApi, reportsApi, venuesApi } from '../api/endpoints';
 import { extractProblemMessage } from '../api/client';
 import { ErrorState, PageSkeleton } from '../components/States';
 import { translateStatus } from '../utils/labels';
+import { useAuthStore } from '../store/authStore';
 
 function formatMoney(v: number) {
   return new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY' }).format(v);
@@ -35,6 +36,9 @@ function formatMoney(v: number) {
 
 export default function OrganizerDashboardPage() {
   const queryClient = useQueryClient();
+  const user = useAuthStore((s) => s.user);
+  const role = useAuthStore((s) => s.role);
+  const isAdmin = role === 'Admin';
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [lastExportFile, setLastExportFile] = useState<string | null>(null);
   const [downloadingExport, setDownloadingExport] = useState(false);
@@ -62,8 +66,14 @@ export default function OrganizerDashboardPage() {
   });
 
   const eventsQuery = useQuery({
-    queryKey: ['organizer-events'],
-    queryFn: () => eventsApi.list({ pageNumber: 1, pageSize: 50 }),
+    queryKey: ['organizer-events', isAdmin ? 'all' : user?.id ?? 'pending'],
+    queryFn: () =>
+      eventsApi.list({
+        pageNumber: 1,
+        pageSize: 50,
+        ...(isAdmin ? {} : { organizerId: user!.id }),
+      }),
+    enabled: isAdmin || Boolean(user?.id),
   });
 
   const selectedEventDetailQuery = useQuery({
@@ -257,7 +267,7 @@ export default function OrganizerDashboardPage() {
     createSessionMutation.mutate();
   };
 
-  if (dashboardQuery.isLoading || eventsQuery.isLoading) return <PageSkeleton />;
+  if (dashboardQuery.isLoading || (!isAdmin && !user?.id) || eventsQuery.isLoading) return <PageSkeleton />;
   if (dashboardQuery.isError) {
     return (
       <ErrorState
@@ -285,18 +295,15 @@ export default function OrganizerDashboardPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {(['csv', 'excel', 'pdf'] as const).map((fmt) => (
-            <button
-              key={fmt}
-              type="button"
-              disabled={exportMutation.isPending}
-              onClick={() => exportMutation.mutate(fmt)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold uppercase text-slate-700 shadow-2xs transition hover:bg-indigo-50 hover:text-indigo-700 disabled:opacity-50"
-            >
-              <Download className="h-3.5 w-3.5" />
-              {fmt} Rapor
-            </button>
-          ))}
+          <button
+            type="button"
+            disabled={exportMutation.isPending}
+            onClick={() => exportMutation.mutate('csv')}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-2xs transition hover:bg-indigo-50 hover:text-indigo-700 disabled:opacity-50"
+          >
+            <Download className="h-3.5 w-3.5" />
+            CSV İndir
+          </button>
         </div>
       </div>
 

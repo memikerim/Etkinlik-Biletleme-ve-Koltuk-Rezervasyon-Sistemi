@@ -1,4 +1,4 @@
-﻿using Ticketing.Infrastructure.Observability;
+using Ticketing.Infrastructure.Observability;
 using System.Text.Json;
 using Hangfire;
 using Microsoft.EntityFrameworkCore;
@@ -101,8 +101,27 @@ public sealed class OutboxProcessorJob : IOutboxProcessor
             {
                 var userId = GetGuid(root, "UserId");
                 var reservationId = GetGuid(root, "ReservationId") ?? Guid.Empty;
-                var (subject, html) = EmailTemplateBuilder.ReservationExpired(reservationId);
-                await NotifyUserAsync(userId, message.Type, subject, "Rezervasyon süreniz dolduğu için koltuklar serbest bırakıldı.", html, cancellationToken);
+                var shortRef = reservationId != Guid.Empty ? reservationId.ToString("N")[..8] : string.Empty;
+
+                var alreadyNotified = userId.HasValue && !string.IsNullOrEmpty(shortRef) && (
+                    _context.Notifications.Local.Any(n =>
+                        n.UserId == userId.Value &&
+                        n.Type == "ReservationExpired" &&
+                        n.Message.Contains(shortRef)) ||
+                    await _context.Notifications.AnyAsync(
+                        n => n.UserId == userId.Value &&
+                             n.Type == "ReservationExpired" &&
+                             n.Message.Contains(shortRef),
+                        cancellationToken));
+
+                if (!alreadyNotified)
+                {
+                    var (subject, html) = EmailTemplateBuilder.ReservationExpired(reservationId);
+                    var msg = string.IsNullOrEmpty(shortRef)
+                        ? "Rezervasyon süreniz dolduğu için koltuklar serbest bırakıldı."
+                        : $"#{shortRef} numaralı rezervasyonunuzun süresi dolduğu için koltuklar serbest bırakıldı.";
+                    await NotifyUserAsync(userId, message.Type, subject, msg, html, cancellationToken);
+                }
                 break;
             }
             case "PaymentSucceeded":
