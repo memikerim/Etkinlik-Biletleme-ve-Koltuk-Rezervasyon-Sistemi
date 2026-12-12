@@ -187,7 +187,7 @@ try
     {
         c.SwaggerDoc("v1", new OpenApiInfo
         {
-            Title = "Biletleme Sistemi API",
+            Title = "Biletliyoz API",
             Version = "v1",
             Description = """
                 Etkinlik, Biletleme ve Koltuk Rezervasyon Sistemi REST API (Onion Architecture + CQRS).
@@ -329,7 +329,7 @@ try
         app.UseSwagger();
         app.UseSwaggerUI(c =>
         {
-            c.SwaggerEndpoint("/swagger/v1/swagger.json", "Biletleme Sistemi API v1");
+            c.SwaggerEndpoint("/swagger/v1/swagger.json", "Biletliyoz API v1");
         });
         app.MapGet("/", () => Results.Redirect("/swagger")).ExcludeFromDescription();
     }

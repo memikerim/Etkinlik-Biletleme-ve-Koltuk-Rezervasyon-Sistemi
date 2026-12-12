@@ -70,7 +70,7 @@ export function Layout() {
             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-xs">
               <Ticket className="h-5 w-5" />
             </span>
-            <span>BiletlemeSistemi</span>
+            <span>Biletliyoz</span>
           </Link>
 
           <nav className="hidden items-center gap-7 md:flex">
@@ -231,7 +231,7 @@ export function Layout() {
       </main>
 
       <footer className="border-t border-slate-200/80 bg-white py-5 text-center text-xs text-slate-500">
-        Etkinlik, Biletleme ve Koltuk Rezervasyon Sistemi © 2026 • Tüm hakları saklıdır.
+        Biletliyoz © 2026 • Tüm hakları saklıdır.
       </footer>
     </div>
   );
