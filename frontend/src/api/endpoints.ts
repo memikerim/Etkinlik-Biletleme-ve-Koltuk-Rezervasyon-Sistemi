@@ -90,6 +90,12 @@ export const eventsApi = {
 };
 
 export const reservationsApi = {
+  syncExpiry: (reservationId: string) =>
+    apiClient
+      .post<{ reservationId: string; status: string; expiresAt: string }>(
+        '/api/v1/reservations/' + reservationId + '/sync-expiry',
+      )
+      .then((r) => r.data),
   create: (sessionId: string, seatIds: string[], idempotencyKey: string) =>
     apiClient
       .post<ReservationResponse>(

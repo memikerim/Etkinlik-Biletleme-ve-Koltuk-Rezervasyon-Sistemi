@@ -124,6 +124,9 @@ export default function SeatSelectionPage() {
   const [nowMs, setNowMs] = useState(() => Date.now());
   const restoredPendingRef = useRef(false);
   const loadedResumeIdRef = useRef<string | null>(null);
+  const warnedReservationIdRef = useRef<string | null>(null);
+  const syncingExpiryIdRef = useRef<string | null>(null);
+  const [isSyncingExpiry, setIsSyncingExpiry] = useState(false);
 
   const resumeReservationId = searchParams.get('reservationId');
 
@@ -210,20 +213,74 @@ export default function SeatSelectionPage() {
     queryClient.invalidateQueries({ queryKey: ['seat-availability', sessionId] });
   }, [queryClient, sessionId]);
 
-  // Sure doldugunda ekrani otomatik kapatip koltuk secimine dondur
+  // Son 2 dakikaya girildiginde sunucudan yaklasan sure bildirimini aninda olustur
+  useEffect(() => {
+    if (!reservation) return;
+    const remainingMs = new Date(reservation.expiresAt).getTime() - nowMs;
+    if (remainingMs <= 0 || remainingMs > 120_000) return;
+    if (warnedReservationIdRef.current === reservation.reservationId) return;
+
+    warnedReservationIdRef.current = reservation.reservationId;
+    reservationsApi
+      .syncExpiry(reservation.reservationId)
+      .then(() => {
+        queryClient.invalidateQueries({ queryKey: ['notifications'] });
+        queryClient.invalidateQueries({ queryKey: ['unread-notifications'] });
+      })
+      .catch(() => {
+        // Arka plan isi yedek olarak calismaya devam eder
+      });
+  }, [reservation, nowMs, queryClient]);
+
+  // Sure doldugunda koltugun serbest kaldigini ancak sunucu onayladiktan sonra goster
   useEffect(() => {
     if (!reservation) return;
     if (new Date(reservation.expiresAt).getTime() > nowMs) return;
+    if (syncingExpiryIdRef.current === reservation.reservationId) return;
 
-    setReservation(null);
-    clearResumeParam();
-    setAlertMessage(
-      'Rezervasyon süreniz doldu. Kilitli koltuklar serbest bırakıldı; dilerseniz yeniden koltuk seçebilirsiniz.',
-    );
-    refetchAvailability();
-    queryClient.invalidateQueries({ queryKey: ['my-reservations'] });
-    queryClient.invalidateQueries({ queryKey: ['notifications'] });
-    queryClient.invalidateQueries({ queryKey: ['notifications', 'unread-count'] });
+    const targetId = reservation.reservationId;
+    syncingExpiryIdRef.current = targetId;
+    setIsSyncingExpiry(true);
+
+    let cancelled = false;
+    const confirmExpiryOnServer = async () => {
+      for (let attempt = 0; attempt < 6; attempt++) {
+        if (cancelled) return;
+        try {
+          const synced = await reservationsApi.syncExpiry(targetId);
+          if (synced.status !== 'Pending') {
+            if (cancelled) return;
+            setReservation(null);
+            setIsSyncingExpiry(false);
+            syncingExpiryIdRef.current = null;
+            clearResumeParam();
+            setAlertMessage(
+              'Rezervasyon süreniz doldu. Kilitli koltuklar serbest bırakıldı; dilerseniz yeniden koltuk seçebilirsiniz.',
+            );
+            refetchAvailability();
+            queryClient.invalidateQueries({ queryKey: ['my-reservations'] });
+            queryClient.invalidateQueries({ queryKey: ['notifications'] });
+            queryClient.invalidateQueries({ queryKey: ['unread-notifications'] });
+            return;
+          }
+        } catch {
+          // Yeniden denenecek
+        }
+        await new Promise((resolve) => window.setTimeout(resolve, 1500));
+      }
+
+      if (!cancelled) {
+        setIsSyncingExpiry(false);
+        syncingExpiryIdRef.current = null;
+        refetchAvailability();
+        queryClient.invalidateQueries({ queryKey: ['my-reservations'] });
+      }
+    };
+
+    void confirmExpiryOnServer();
+    return () => {
+      cancelled = true;
+    };
   }, [reservation, nowMs, clearResumeParam, refetchAvailability, queryClient]);
 
   const handleSeatLocked = useCallback(
@@ -304,7 +361,7 @@ export default function SeatSelectionPage() {
       queryClient.invalidateQueries({ queryKey: ['my-reservations'] });
       queryClient.invalidateQueries({ queryKey: ['my-tickets'] });
       queryClient.invalidateQueries({ queryKey: ['notifications'] });
-      queryClient.invalidateQueries({ queryKey: ['notifications', 'unread-count'] });
+      queryClient.invalidateQueries({ queryKey: ['unread-notifications'] });
     },
     onError: (err) => setAlertMessage(extractProblemMessage(err)),
   });
@@ -325,7 +382,7 @@ export default function SeatSelectionPage() {
       refetchAvailability();
       queryClient.invalidateQueries({ queryKey: ['my-reservations'] });
       queryClient.invalidateQueries({ queryKey: ['notifications'] });
-      queryClient.invalidateQueries({ queryKey: ['notifications', 'unread-count'] });
+      queryClient.invalidateQueries({ queryKey: ['unread-notifications'] });
     },
     onError: (err) => setAlertMessage(extractProblemMessage(err)),
   });
@@ -481,6 +538,13 @@ export default function SeatSelectionPage() {
         <div className="flex items-center gap-3 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-900">
           <Clock className="h-4 w-4 shrink-0 text-rose-600" />
           <span>Rezervasyon sürenizin dolmasına 2 dakikadan az kaldı. Ödemeyi tamamlayın veya süreyi uzatın.</span>
+        </div>
+      )}
+
+      {isSyncingExpiry && (
+        <div className="flex items-center gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-900">
+          <Clock className="h-4 w-4 shrink-0 text-amber-600" />
+          <span>Rezervasyon süresi doldu. Koltuk kilidi sunucuda güncelleniyor...</span>
         </div>
       )}
 

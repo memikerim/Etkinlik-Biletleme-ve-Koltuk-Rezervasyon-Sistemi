@@ -1,7 +1,9 @@
-﻿using MediatR;
+using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.Extensions.DependencyInjection;
+using Ticketing.Application.Abstractions;
 using Ticketing.Application.Features.Reservations.Commands.CancelReservation;
 using Ticketing.Application.Features.Reservations.Commands.CreateReservation;
 using Ticketing.Application.Features.Reservations.Commands.ExtendReservation;
@@ -23,7 +25,7 @@ public class ReservationsController : BaseApiController
     }
 
     [HttpPost]
-        [EnableRateLimiting("reservation-policy")]
+    [EnableRateLimiting("reservation-policy")]
     public async Task<ActionResult<ReservationResponse>> CreateReservation(
         [FromBody] CreateReservationRequest request,
         [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey,
@@ -90,5 +92,36 @@ public class ReservationsController : BaseApiController
         var result = await _sender.Send(new ExtendReservationCommand(userId.Value, reservationId), cancellationToken);
         return result.IsSuccess ? Ok(result.Value) : HandleFailure(result);
     }
-}
 
+    [HttpPost("{reservationId:guid}/sync-expiry")]
+    public async Task<ActionResult<object>> SyncReservationExpiry(
+        Guid reservationId,
+        CancellationToken cancellationToken)
+    {
+        var userId = GetCurrentUserId();
+        if (userId is null)
+            return Unauthorized();
+
+        var expirationJob = HttpContext.RequestServices.GetService<IReservationExpirationJob>();
+        if (expirationJob is not null)
+            await expirationJob.ExpirePendingReservationsAsync(cancellationToken);
+
+        var outboxProcessor = HttpContext.RequestServices.GetService<IOutboxProcessor>();
+        if (outboxProcessor is not null)
+            await outboxProcessor.ProcessPendingMessagesAsync(cancellationToken);
+
+        var result = await _sender.Send(
+            new GetReservationByIdQuery(reservationId, userId.Value, IsAdmin()),
+            cancellationToken);
+
+        if (!result.IsSuccess)
+            return HandleFailure(result);
+
+        return Ok(new
+        {
+            reservationId = result.Value.ReservationId,
+            status = result.Value.Status,
+            expiresAt = result.Value.ExpiresAt
+        });
+    }
+}

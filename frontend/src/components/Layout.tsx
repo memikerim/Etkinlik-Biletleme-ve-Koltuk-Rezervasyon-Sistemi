@@ -28,7 +28,7 @@ export function Layout() {
     queryKey: ['unread-notifications'],
     queryFn: notificationsApi.unreadCount,
     enabled: isAuthenticated,
-    refetchInterval: 60_000,
+    refetchInterval: 15_000,
   });
 
   useEffect(() => {

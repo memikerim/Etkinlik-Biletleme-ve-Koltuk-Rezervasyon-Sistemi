@@ -3,11 +3,12 @@ import { translateStatus } from '../utils/labels';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { QRCodeSVG } from 'qrcode.react';
-import { Bell, CheckCheck, Heart, Maximize2, RotateCcw, Ticket, Trash2, X } from 'lucide-react';
+import { Bell, CheckCheck, Download, Heart, Maximize2, RotateCcw, Ticket, Trash2, X } from 'lucide-react';
 import {
   favoritesApi,
   notificationsApi,
   paymentsApi,
+  reportsApi,
   reservationsApi,
   ticketsApi,
 } from '../api/endpoints';
@@ -35,7 +36,7 @@ export function MyTicketsPage() {
       queryClient.invalidateQueries({ queryKey: ['my-tickets'] });
       queryClient.invalidateQueries({ queryKey: ['my-reservations'] });
       queryClient.invalidateQueries({ queryKey: ['notifications'] });
-      queryClient.invalidateQueries({ queryKey: ['notifications', 'unread-count'] });
+      queryClient.invalidateQueries({ queryKey: ['unread-notifications'] });
     },
     onError: (err) => {
       setRefundFeedback({
@@ -358,6 +359,9 @@ export function FavoritesPage() {
 
 export function NotificationsPage() {
   const queryClient = useQueryClient();
+  const [downloadingFile, setDownloadingFile] = useState<string | null>(null);
+  const [downloadError, setDownloadError] = useState<string | null>(null);
+
   const { data = [], isLoading, isError, error, refetch } = useQuery({
     queryKey: ['notifications'],
     queryFn: notificationsApi.list,
@@ -367,7 +371,7 @@ export function NotificationsPage() {
     mutationFn: notificationsApi.markRead,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['notifications'] });
-      queryClient.invalidateQueries({ queryKey: ['notifications', 'unread-count'] });
+      queryClient.invalidateQueries({ queryKey: ['unread-notifications'] });
     },
   });
 
@@ -375,9 +379,29 @@ export function NotificationsPage() {
     mutationFn: notificationsApi.markAllRead,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['notifications'] });
-      queryClient.invalidateQueries({ queryKey: ['notifications', 'unread-count'] });
+      queryClient.invalidateQueries({ queryKey: ['unread-notifications'] });
     },
   });
+
+  const handleDownloadCsv = async (fileName: string) => {
+    setDownloadError(null);
+    setDownloadingFile(fileName);
+    try {
+      const blob = await reportsApi.downloadExport(fileName);
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = fileName;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+    } catch (err) {
+      setDownloadError(extractProblemMessage(err, 'Rapor dosyası indirilemedi.'));
+    } finally {
+      setDownloadingFile(null);
+    }
+  };
 
   if (isLoading) return <PageSkeleton />;
   if (isError) return <ErrorState message={extractProblemMessage(error)} onRetry={() => refetch()} />;
@@ -398,6 +422,12 @@ export function NotificationsPage() {
         )}
       </div>
 
+      {downloadError && (
+        <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm font-medium text-red-700">
+          {downloadError}
+        </div>
+      )}
+
       {data.length === 0 ? (
         <EmptyState
           title="Bildiriminiz yok"
@@ -405,34 +435,52 @@ export function NotificationsPage() {
         />
       ) : (
         <div className="space-y-3">
-          {data.map((n) => (
-            <div
-              key={n.id}
-              className={`flex items-start justify-between gap-4 rounded-2xl border p-4 ${
-                n.isRead ? 'border-slate-200 bg-white' : 'border-indigo-200 bg-indigo-50/50'
-              }`}
-            >
-              <div className="flex gap-3">
-                <Bell className="mt-0.5 h-5 w-5 shrink-0 text-indigo-600" />
-                <div>
-                  <h2 className="text-sm font-bold text-slate-900">{n.title}</h2>
-                  <p className="mt-1 text-sm text-slate-600">{n.message}</p>
-                  <p className="mt-1 text-xs text-slate-400">
-                    {new Date(n.createdAt).toLocaleString('tr-TR')}
-                  </p>
+          {data.map((n) => {
+            const csvMatch = n.message.match(/([a-zA-Z0-9_-]+\.csv)/i);
+            const csvFileName = csvMatch ? csvMatch[1] : null;
+
+            return (
+              <div
+                key={n.id}
+                className={`flex items-start justify-between gap-4 rounded-2xl border p-4 ${
+                  n.isRead ? 'border-slate-200 bg-white' : 'border-indigo-200 bg-indigo-50/50'
+                }`}
+              >
+                <div className="flex gap-3">
+                  <Bell className="mt-0.5 h-5 w-5 shrink-0 text-indigo-600" />
+                  <div>
+                    <h2 className="text-sm font-bold text-slate-900">{n.title}</h2>
+                    <p className="mt-1 text-sm text-slate-600">{n.message}</p>
+                    <div className="mt-2 flex flex-wrap items-center gap-3">
+                      <p className="text-xs text-slate-400">
+                        {new Date(n.createdAt).toLocaleString('tr-TR')}
+                      </p>
+                      {csvFileName && (
+                        <button
+                          type="button"
+                          disabled={downloadingFile === csvFileName}
+                          onClick={() => void handleDownloadCsv(csvFileName)}
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1 text-xs font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-50"
+                        >
+                          <Download className="h-3.5 w-3.5" />
+                          {downloadingFile === csvFileName ? 'İndiriliyor...' : 'CSV İndir'}
+                        </button>
+                      )}
+                    </div>
+                  </div>
                 </div>
+                {!n.isRead && (
+                  <button
+                    type="button"
+                    onClick={() => markReadMutation.mutate(n.id)}
+                    className="shrink-0 rounded-lg bg-white px-3 py-1 text-xs font-semibold text-indigo-600 shadow-xs hover:bg-indigo-50"
+                  >
+                    Okundu
+                  </button>
+                )}
               </div>
-              {!n.isRead && (
-                <button
-                  type="button"
-                  onClick={() => markReadMutation.mutate(n.id)}
-                  className="shrink-0 rounded-lg bg-white px-3 py-1 text-xs font-semibold text-indigo-600 shadow-xs hover:bg-indigo-50"
-                >
-                  Okundu
-                </button>
-              )}
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>
