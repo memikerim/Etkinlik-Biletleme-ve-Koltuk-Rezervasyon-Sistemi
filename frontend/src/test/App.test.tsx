@@ -104,7 +104,7 @@ describe('Frontend temel bileşen ve akış testleri', () => {
       ['/sessions/sess-1/seats'],
     );
 
-    expect(await screen.findByText('Test Konseri')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Test Konseri' })).toBeInTheDocument();
     expect(screen.getByTestId('signalr-status')).toHaveTextContent('Canlı Bağlı');
 
     const availableSeat = screen.getByRole('button', { name: /Sıra A Koltuk 1/i });
