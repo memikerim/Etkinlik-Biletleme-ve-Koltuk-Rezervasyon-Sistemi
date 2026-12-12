@@ -329,7 +329,7 @@ try
         app.UseSwagger();
         app.UseSwaggerUI(c =>
         {
-            c.SwaggerEndpoint("./v1/swagger.json", "Biletleme Sistemi API v1");
+            c.SwaggerEndpoint("/swagger/v1/swagger.json", "Biletleme Sistemi API v1");
         });
     }
 

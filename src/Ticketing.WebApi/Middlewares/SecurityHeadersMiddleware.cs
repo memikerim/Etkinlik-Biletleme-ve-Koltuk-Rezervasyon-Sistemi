@@ -1,4 +1,4 @@
-﻿namespace Ticketing.WebApi.Middlewares;
+namespace Ticketing.WebApi.Middlewares;
 
 public class SecurityHeadersMiddleware
 {
@@ -16,7 +16,11 @@ public class SecurityHeadersMiddleware
         context.Response.Headers.Append("X-XSS-Protection", "1; mode=block");
         context.Response.Headers.Append("Referrer-Policy", "strict-origin-when-cross-origin");
         context.Response.Headers.Append("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
-        context.Response.Headers.Append("Content-Security-Policy", "default-src 'self'; frame-ancestors 'none';");
+        var isSwagger = context.Request.Path.StartsWithSegments("/swagger", StringComparison.OrdinalIgnoreCase);
+        var csp = isSwagger
+            ? "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none';"
+            : "default-src 'self'; frame-ancestors 'none';";
+        context.Response.Headers.Append("Content-Security-Policy", csp);
 
         await _next(context);
     }
