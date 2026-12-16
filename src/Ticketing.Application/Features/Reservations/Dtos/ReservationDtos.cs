@@ -1,4 +1,4 @@
-﻿namespace Ticketing.Application.Features.Reservations.Dtos;
+namespace Ticketing.Application.Features.Reservations.Dtos;
 
 public record CreateReservationRequest(Guid SessionId, List<Guid> SeatIds);
 
@@ -43,4 +43,5 @@ public record SessionSeatAvailabilityResponse(
     int LockedCount,
     int SoldCount,
     int InactiveCount,
-    List<SeatAvailabilityItemDto> Seats);
+    List<SeatAvailabilityItemDto> Seats,
+    int CurrentUserActiveSeatCount = 0);

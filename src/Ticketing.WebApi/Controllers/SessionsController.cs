@@ -1,4 +1,4 @@
-﻿using MediatR;
+using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Ticketing.Application.Common.Security;
@@ -27,7 +27,9 @@ public class SessionsController : BaseApiController
         Guid sessionId,
         CancellationToken cancellationToken)
     {
-        var result = await _sender.Send(new GetSessionSeatAvailabilityQuery(sessionId), cancellationToken);
+        var result = await _sender.Send(
+            new GetSessionSeatAvailabilityQuery(sessionId, GetCurrentUserId()),
+            cancellationToken);
         return result.IsSuccess ? Ok(result.Value) : HandleFailure(result);
     }
 

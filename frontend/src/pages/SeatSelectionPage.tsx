@@ -153,10 +153,14 @@ export default function SeatSelectionPage() {
   }, [searchParams, setSearchParams]);
 
   const availabilityQuery = useQuery({
-    queryKey: ['seat-availability', sessionId],
+    queryKey: ['seat-availability', sessionId, isAuthenticated],
     queryFn: () => eventsApi.getSeatAvailability(sessionId!),
     enabled: Boolean(sessionId),
   });
+
+  const currentUserActiveSeatCount = availabilityQuery.data?.currentUserActiveSeatCount ?? 0;
+  const remainingSeatAllowance = Math.max(0, MAX_SEATS - currentUserActiveSeatCount);
+  const hasReachedSeatLimit = isAuthenticated && !reservation && remainingSeatAllowance === 0;
 
   useEffect(() => {
     if (!sessionId || !isAuthenticated || !availabilityQuery.data || restoredPendingRef.current) return;
@@ -175,7 +179,7 @@ export default function SeatSelectionPage() {
       );
       const validIds = savedIds
         .filter((id): id is string => typeof id === 'string' && availableSet.has(id))
-        .slice(0, MAX_SEATS);
+        .slice(0, remainingSeatAllowance);
 
       if (validIds.length > 0) {
         setSelectedSeatIds(validIds);
@@ -186,7 +190,7 @@ export default function SeatSelectionPage() {
     } catch {
       // Gecersiz storage verisini yoksay
     }
-  }, [sessionId, isAuthenticated, availabilityQuery.data]);
+  }, [sessionId, isAuthenticated, availabilityQuery.data, remainingSeatAllowance]);
 
   useEffect(() => {
     if (!resumeReservationId || !isAuthenticated || !sessionId || reservation || completedPayment) return;
@@ -463,8 +467,16 @@ export default function SeatSelectionPage() {
       if (prev.includes(seat.seatId)) {
         return prev.filter((id) => id !== seat.seatId);
       }
-      if (prev.length >= MAX_SEATS) {
-        setAlertMessage(`Tek seferde en fazla ${MAX_SEATS} koltuk seçebilirsiniz.`);
+      if (remainingSeatAllowance <= 0) {
+        setAlertMessage('Bu seans için 6 koltuk sınırına ulaştınız.');
+        return prev;
+      }
+      if (prev.length >= remainingSeatAllowance) {
+        setAlertMessage(
+          remainingSeatAllowance < MAX_SEATS
+            ? `Bu seans için kalan koltuk hakkınız: ${remainingSeatAllowance} / ${MAX_SEATS}.`
+            : `Tek seferde en fazla ${MAX_SEATS} koltuk seçebilirsiniz.`,
+        );
         return prev;
       }
       return [...prev, seat.seatId];
@@ -633,9 +645,18 @@ export default function SeatSelectionPage() {
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
           {/* Left: Stage + Seat Map */}
           <div className="rounded-lg border border-[#DADCE0] bg-white p-4 lg:col-span-8">
-            <div className="mb-4 flex items-baseline justify-between">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-sm font-semibold text-[#202124]">Koltuk Planı</h2>
-              <span className="text-xs text-[#5F6368]">En fazla {MAX_SEATS} koltuk seçilebilir</span>
+              <span
+                data-testid="seat-quota-badge"
+                className={`rounded-md px-2.5 py-1 text-xs font-medium ${
+                  remainingSeatAllowance === 0
+                    ? 'bg-[#FCE8E6] text-[#C5221F]'
+                    : 'bg-[#E8F0FE] text-[#1A73E8]'
+                }`}
+              >
+                Bu seans için kalan koltuk hakkınız: {remainingSeatAllowance} / {MAX_SEATS}
+              </span>
             </div>
 
             <div className="mx-auto mb-5 max-w-md rounded-md border border-[#DADCE0] bg-[#F8F9FA] py-1.5 text-center text-[11px] font-semibold tracking-[0.2em] text-[#5F6368]">
@@ -662,9 +683,14 @@ export default function SeatSelectionPage() {
                       {row.seats.map((seat) => {
                         const isSelected = selectedSeatIds.includes(seat.seatId);
                         const isMyReserved = reservedSeatIds.has(seat.seatId);
+                        const isQuotaBlocked =
+                          !isSelected &&
+                          (remainingSeatAllowance <= 0 ||
+                            selectedSeatIds.length >= remainingSeatAllowance);
                         const isDisabled =
                           Boolean(reservation) ||
-                          (seat.status !== 'Available' && !isSelected);
+                          (seat.status !== 'Available' && !isSelected) ||
+                          isQuotaBlocked;
 
                         return (
                           <SeatIconButton
@@ -789,31 +815,45 @@ export default function SeatSelectionPage() {
               <div className="ticket-divider my-4" />
 
               {!reservation ? (
-                <button
-                  type="button"
-                  disabled={selectedSeatIds.length === 0 || reserveMutation.isPending}
-                  onClick={() => {
-                    if (!isAuthenticated) {
-                      if (sessionId && selectedSeatIds.length > 0) {
-                        window.sessionStorage.setItem(
-                          `pending-seats:${sessionId}`,
-                          JSON.stringify(selectedSeatIds),
-                        );
-                      }
-                      navigate('/login', { state: { from: location } });
-                      return;
+                <div className="space-y-2">
+                  {hasReachedSeatLimit && (
+                    <div
+                      role="alert"
+                      className="rounded-md border border-[#FAD2CF] bg-[#FCE8E6] px-3 py-2 text-xs font-medium text-[#C5221F]"
+                    >
+                      Bu seans için 6 koltuk sınırına ulaştınız.
+                    </div>
+                  )}
+                  <button
+                    type="button"
+                    disabled={
+                      selectedSeatIds.length === 0 ||
+                      reserveMutation.isPending ||
+                      hasReachedSeatLimit
                     }
-                    reserveMutation.mutate();
-                  }}
-                  className="flex w-full items-center justify-center gap-1.5 rounded-md bg-[#1A73E8] px-4 py-2 text-xs font-medium text-white transition hover:bg-[#1557B0] disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  <Ticket className="h-4 w-4" />
-                  {reserveMutation.isPending
-                    ? 'Koltuklar Kilitleniyor...'
-                    : isAuthenticated
-                      ? 'Seçili Koltukları Rezerve Et'
-                      : 'Rezervasyon İçin Giriş Yap'}
-                </button>
+                    onClick={() => {
+                      if (!isAuthenticated) {
+                        if (sessionId && selectedSeatIds.length > 0) {
+                          window.sessionStorage.setItem(
+                            `pending-seats:${sessionId}`,
+                            JSON.stringify(selectedSeatIds),
+                          );
+                        }
+                        navigate('/login', { state: { from: location } });
+                        return;
+                      }
+                      reserveMutation.mutate();
+                    }}
+                    className="flex w-full items-center justify-center gap-1.5 rounded-md bg-[#1A73E8] px-4 py-2 text-xs font-medium text-white transition hover:bg-[#1557B0] disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <Ticket className="h-4 w-4" />
+                    {reserveMutation.isPending
+                      ? 'Koltuklar Kilitleniyor...'
+                      : isAuthenticated
+                        ? 'Seçili Koltukları Rezerve Et'
+                        : 'Rezervasyon İçin Giriş Yap'}
+                  </button>
+                </div>
               ) : (
                 <div className="space-y-2.5">
                   <div className="flex items-start gap-2 rounded-md border border-[#D2E3FC] bg-[#E8F0FE] px-3 py-2 text-xs text-[#202124]">

@@ -253,4 +253,78 @@ describe('Frontend temel bileşen ve akış testleri', () => {
       }),
     );
   });
+
+  it('Tamamlanan etkinlik kartında Tamamlandı rozeti ve Etkinliği Gör bağlantısı görünür', async () => {
+    vi.spyOn(eventsApi, 'getCategories').mockResolvedValue(['Konser']);
+    vi.spyOn(eventsApi, 'getCities').mockResolvedValue(['İstanbul']);
+    vi.spyOn(eventsApi, 'getOrganizers').mockResolvedValue([]);
+    vi.spyOn(eventsApi, 'getPopular').mockResolvedValue([]);
+    vi.spyOn(eventsApi, 'list').mockResolvedValue({
+      items: [
+        {
+          id: 'ev-past',
+          title: 'Geçmiş Senfoni Gecesi',
+          category: 'Konser',
+          durationMinutes: 90,
+          minimumAge: 0,
+          status: 'Completed',
+          sessionCount: 1,
+          nextSessionDate: new Date(Date.now() - 86_400_000).toISOString(),
+        },
+      ],
+      pageNumber: 1,
+      pageSize: 9,
+      totalCount: 1,
+      totalPages: 1,
+      hasPreviousPage: false,
+      hasNextPage: false,
+    });
+
+    renderWithProviders(<EventsPage />);
+
+    expect(await screen.findByText('Geçmiş Senfoni Gecesi')).toBeInTheDocument();
+    expect(screen.getByText('Tamamlandı')).toBeInTheDocument();
+    expect(screen.getByText('Etkinliği Gör')).toBeInTheDocument();
+    expect(screen.queryByText('Bilet Al')).not.toBeInTheDocument();
+  });
+
+  it('Kullanıcı 6 koltuk sınırına ulaştığında seçim ve rezervasyon düğmesi devre dışı kalır', async () => {
+    useAuthStore.getState().setAuth({
+      accessToken: 'fake-token',
+      refreshToken: 'fake-refresh',
+      refreshTokenExpiresAt: new Date(Date.now() + 3600_000).toISOString(),
+      email: 'user@ticketing.com',
+      role: 'Customer',
+    });
+
+    vi.spyOn(eventsApi, 'getSeatAvailability').mockResolvedValue({
+      sessionId: 'sess-full',
+      eventTitle: 'Dolu Kota Konseri',
+      hallName: 'Ana Salon',
+      startTime: new Date(Date.now() + 86_400_000).toISOString(),
+      totalSeats: 1,
+      availableCount: 1,
+      lockedCount: 0,
+      soldCount: 0,
+      inactiveCount: 0,
+      currentUserActiveSeatCount: 6,
+      seats: [
+        { seatId: 's1', rowNumber: 'A', seatNumber: 1, category: 'Standard', price: 250, status: 'Available' },
+      ],
+    });
+
+    renderWithProviders(
+      <Routes>
+        <Route path="/sessions/:sessionId/seats" element={<SeatSelectionPage />} />
+      </Routes>,
+      ['/sessions/sess-full/seats'],
+    );
+
+    expect(await screen.findByTestId('seat-quota-badge')).toHaveTextContent(
+      'Bu seans için kalan koltuk hakkınız: 0 / 6',
+    );
+    expect(screen.getByRole('alert')).toHaveTextContent('Bu seans için 6 koltuk sınırına ulaştınız.');
+    expect(screen.getByRole('button', { name: /Sıra A Koltuk 1/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /Seçili Koltukları Rezerve Et/i })).toBeDisabled();
+  });
 });

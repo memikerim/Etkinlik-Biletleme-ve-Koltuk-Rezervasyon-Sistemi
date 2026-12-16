@@ -187,40 +187,59 @@ export default function EventDetailPage() {
           />
         ) : (
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-            {event.sessions.map((session) => (
-              <div
-                key={session.sessionId}
-                className="flex flex-col justify-between gap-3 rounded-lg border border-[#DADCE0] bg-white p-4 sm:flex-row sm:items-center"
-              >
-                <div className="space-y-1">
-                  <div className="flex items-center gap-1.5 text-sm font-semibold text-[#202124]">
-                    <Calendar className="h-4 w-4 text-[#1A73E8]" />
-                    {new Date(session.startTime).toLocaleString('tr-TR', {
-                      dateStyle: 'medium',
-                      timeStyle: 'short',
-                    })}
-                  </div>
-                  <div className="flex items-center gap-1.5 text-xs text-[#5F6368]">
-                    <MapPin className="h-3.5 w-3.5" />
-                    {session.venueName} — {session.hallName} ({session.city})
-                  </div>
-                  <p className="text-sm font-semibold text-[#1A73E8]">
-                    {session.basePrice.toLocaleString('tr-TR', {
-                      style: 'currency',
-                      currency: 'TRY',
-                    })}{' '}
-                    <span className="text-xs font-normal text-[#5F6368]">başlangıç</span>
-                  </p>
-                </div>
+            {event.sessions.map((session) => {
+              const nowMs = Date.now();
+              const isSessionPast =
+                event.status === 'Completed' ||
+                event.status === 'Cancelled' ||
+                new Date(session.startTime).getTime() <= nowMs ||
+                new Date(session.endTime).getTime() <= nowMs;
 
-                <Link
-                  to={`/sessions/${session.sessionId}/seats`}
-                  className="inline-flex items-center justify-center rounded-md bg-[#1A73E8] px-4 py-2 text-xs font-medium text-white hover:bg-[#1557B0]"
+              return (
+                <div
+                  key={session.sessionId}
+                  className="flex flex-col justify-between gap-3 rounded-lg border border-[#DADCE0] bg-white p-4 sm:flex-row sm:items-center"
                 >
-                  Koltuk Seç
-                </Link>
-              </div>
-            ))}
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-1.5 text-sm font-semibold text-[#202124]">
+                      <Calendar className={`h-4 w-4 ${isSessionPast ? 'text-[#5F6368]' : 'text-[#1A73E8]'}`} />
+                      {new Date(session.startTime).toLocaleString('tr-TR', {
+                        dateStyle: 'medium',
+                        timeStyle: 'short',
+                      })}
+                    </div>
+                    <div className="flex items-center gap-1.5 text-xs text-[#5F6368]">
+                      <MapPin className="h-3.5 w-3.5" />
+                      {session.venueName} — {session.hallName} ({session.city})
+                    </div>
+                    <p className={`text-sm font-semibold ${isSessionPast ? 'text-[#5F6368]' : 'text-[#1A73E8]'}`}>
+                      {session.basePrice.toLocaleString('tr-TR', {
+                        style: 'currency',
+                        currency: 'TRY',
+                      })}{' '}
+                      <span className="text-xs font-normal text-[#5F6368]">başlangıç</span>
+                    </p>
+                  </div>
+
+                  {isSessionPast ? (
+                    <button
+                      type="button"
+                      disabled
+                      className="inline-flex cursor-not-allowed items-center justify-center rounded-md border border-[#DADCE0] bg-[#F1F3F4] px-4 py-2 text-xs font-medium text-[#5F6368]"
+                    >
+                      Seans Tamamlandı
+                    </button>
+                  ) : (
+                    <Link
+                      to={`/sessions/${session.sessionId}/seats`}
+                      className="inline-flex items-center justify-center rounded-md bg-[#1A73E8] px-4 py-2 text-xs font-medium text-white hover:bg-[#1557B0]"
+                    >
+                      Koltuk Seç
+                    </Link>
+                  )}
+                </div>
+              );
+            })}
           </div>
         )}
       </section>

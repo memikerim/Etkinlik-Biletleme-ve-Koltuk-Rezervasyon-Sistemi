@@ -154,6 +154,7 @@ export interface SessionSeatAvailabilityResponse {
   soldCount: number;
   inactiveCount: number;
   seats: SeatAvailabilityItemDto[];
+  currentUserActiveSeatCount?: number;
 }
 
 // Reservations

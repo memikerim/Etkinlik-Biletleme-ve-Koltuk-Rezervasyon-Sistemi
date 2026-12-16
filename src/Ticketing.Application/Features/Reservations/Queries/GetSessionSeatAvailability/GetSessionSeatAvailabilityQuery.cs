@@ -1,4 +1,4 @@
-﻿using MediatR;
+using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Ticketing.Application.Abstractions;
 using Ticketing.Application.Features.Reservations.Dtos;
@@ -8,7 +8,7 @@ using Ticketing.Domain.Enums;
 
 namespace Ticketing.Application.Features.Reservations.Queries.GetSessionSeatAvailability;
 
-public sealed record GetSessionSeatAvailabilityQuery(Guid SessionId)
+public sealed record GetSessionSeatAvailabilityQuery(Guid SessionId, Guid? CurrentUserId = null)
     : IRequest<Result<SessionSeatAvailabilityResponse>>;
 
 public sealed class GetSessionSeatAvailabilityQueryHandler
@@ -124,6 +124,31 @@ public sealed class GetSessionSeatAvailabilityQueryHandler
                 status));
         }
 
+        var currentUserActiveSeatCount = 0;
+        if (request.CurrentUserId.HasValue)
+        {
+            var userId = request.CurrentUserId.Value;
+
+            var pendingSeatCount = await _context.ReservationItems
+                .AsNoTracking()
+                .CountAsync(
+                    ri => ri.Reservation.UserId == userId &&
+                          ri.Reservation.SessionId == session.Id &&
+                          ri.Reservation.Status == ReservationStatus.Pending &&
+                          ri.Reservation.ExpiresAt > now,
+                    cancellationToken);
+
+            var activeTicketCount = await _context.Tickets
+                .AsNoTracking()
+                .CountAsync(
+                    t => t.UserId == userId &&
+                         t.SessionId == session.Id &&
+                         (t.Status == TicketStatus.Active || t.Status == TicketStatus.Used),
+                    cancellationToken);
+
+            currentUserActiveSeatCount = pendingSeatCount + activeTicketCount;
+        }
+
         return Result.Success(new SessionSeatAvailabilityResponse(
             session.Id,
             session.Event.Title,
@@ -134,6 +159,7 @@ public sealed class GetSessionSeatAvailabilityQueryHandler
             lockedCount,
             soldCount,
             inactiveCount,
-            items));
+            items,
+            currentUserActiveSeatCount));
     }
 }
