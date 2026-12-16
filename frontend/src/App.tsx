@@ -22,6 +22,7 @@ const RegisterPage = lazy(() => import('./pages/RegisterPage'));
 const OrganizerDashboardPage = lazy(() => import('./pages/OrganizerDashboardPage'));
 const AdminDashboardPage = lazy(() => import('./pages/AdminDashboardPage'));
 const ProfilePage = lazy(() => import('./pages/ProfilePage'));
+const TicketVerifyPage = lazy(() => import('./pages/TicketVerifyPage'));
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -50,6 +51,7 @@ export function App() {
                 <Route path="/reset-password" element={<ResetPasswordPage />} />
                 <Route path="/unauthorized" element={<UnauthorizedPage />} />
                 <Route path="/session-expired" element={<SessionExpiredPage />} />
+                <Route path="/tickets/verify/:code" element={<TicketVerifyPage />} />
 
                 <Route element={<ProtectedRoute />}>
                   <Route path="/my-tickets" element={<MyTicketsPage />} />

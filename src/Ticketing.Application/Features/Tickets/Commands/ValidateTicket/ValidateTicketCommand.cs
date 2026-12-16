@@ -3,6 +3,7 @@ using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Ticketing.Application.Abstractions;
 using Ticketing.Application.Features.Tickets.Dtos;
+using Ticketing.Application.Features.Tickets.Queries.VerifyTicketInfo;
 using Ticketing.Domain.Common;
 using Ticketing.Domain.Enums;
 
@@ -34,7 +35,7 @@ public sealed class ValidateTicketCommandHandler
         ValidateTicketCommand request,
         CancellationToken cancellationToken)
     {
-        var code = request.TicketCode.Trim();
+        var code = VerifyTicketInfoQueryHandler.NormalizeCode(request.TicketCode);
 
         var ticket = await _context.Tickets
             .Include(t => t.Seat)

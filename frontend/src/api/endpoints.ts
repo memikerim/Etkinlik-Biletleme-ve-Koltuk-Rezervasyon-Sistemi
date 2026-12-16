@@ -134,7 +134,19 @@ export const paymentsApi = {
     apiClient.post<PaymentDetailDto>(`/api/v1/payments/${paymentId}/refund`).then((r) => r.data),
 };
 
+export interface TicketVerificationInfoDto {
+  ticketCode: string;
+  eventTitle: string;
+  sessionStartTime: string;
+  seatLabel: string;
+  status: string;
+  isValidForEntry: boolean;
+  message: string;
+}
+
 export const ticketsApi = {
+  verifyInfo: (code: string) =>
+    apiClient.get<TicketVerificationInfoDto>(`/api/v1/tickets/verify/${encodeURIComponent(code)}`).then((r) => r.data),
   myTickets: () => apiClient.get<MyTicketDto[]>('/api/v1/tickets/my').then((r) => r.data),
   validate: (ticketCode: string) =>
     apiClient

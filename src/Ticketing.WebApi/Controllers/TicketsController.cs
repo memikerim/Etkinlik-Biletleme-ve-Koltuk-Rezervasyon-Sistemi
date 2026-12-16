@@ -5,6 +5,7 @@ using Ticketing.Application.Common.Security;
 using Ticketing.Application.Features.Tickets.Commands.ValidateTicket;
 using Ticketing.Application.Features.Tickets.Dtos;
 using Ticketing.Application.Features.Tickets.Queries.GetMyTickets;
+using Ticketing.Application.Features.Tickets.Queries.VerifyTicketInfo;
 
 namespace Ticketing.WebApi.Controllers;
 
@@ -49,6 +50,16 @@ public class TicketsController : BaseApiController
         CancellationToken cancellationToken)
     {
         var result = await _sender.Send(new ValidateTicketCommand(ticketCode), cancellationToken);
+        return result.IsSuccess ? Ok(result.Value) : HandleFailure(result);
+    }
+
+    [HttpGet("verify/{ticketCode}")]
+    [AllowAnonymous]
+    public async Task<ActionResult<TicketVerificationInfoDto>> VerifyTicketInfo(
+        string ticketCode,
+        CancellationToken cancellationToken)
+    {
+        var result = await _sender.Send(new VerifyTicketInfoQuery(ticketCode), cancellationToken);
         return result.IsSuccess ? Ok(result.Value) : HandleFailure(result);
     }
 }

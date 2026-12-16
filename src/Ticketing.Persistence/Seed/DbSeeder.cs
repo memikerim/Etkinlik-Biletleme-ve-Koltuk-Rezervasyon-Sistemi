@@ -111,6 +111,7 @@ public static class DbSeeder
                     await context.SaveChangesAsync();
                 }
             }
+            await EnsureCompletedEventForReviewsAsync(context);
 
             return;
         }
@@ -243,6 +244,136 @@ public static class DbSeeder
 
         context.Events.AddRange(ev, ev2);
         context.EventSessions.AddRange(session, session2);
+
+        await context.SaveChangesAsync();
+    
+        await EnsureCompletedEventForReviewsAsync(context);
+    }
+
+    private static async Task EnsureCompletedEventForReviewsAsync(AppDbContext context)
+    {
+        const string completedTitle = "Akustik Caz Gecesi";
+
+        var hall = await context.Halls.FirstOrDefaultAsync();
+        if (hall is null) return;
+
+        var organizer = await context.Users.FirstOrDefaultAsync(u => u.Email == "organizer@ticketing.com")
+            ?? await context.Users.FirstOrDefaultAsync(u => u.Role == UserRole.Organizer);
+
+        var completedEvent = await context.Events
+            .FirstOrDefaultAsync(e => e.Title == completedTitle);
+
+        EventSession? pastSession = completedEvent is null
+            ? null
+            : await context.EventSessions.FirstOrDefaultAsync(s => s.EventId == completedEvent.Id);
+
+        if (completedEvent is null)
+        {
+            var pastStart = DateTime.UtcNow.AddDays(-7);
+            completedEvent = new Event
+            {
+                Title = completedTitle,
+                Description = "Tamamlanmış konser etkinliği. Bilet sahibi kullanıcılar bu etkinlik için değerlendirme ve yorum bırakabilir.",
+                Category = "Konser",
+                DurationMinutes = 110,
+                MinimumAge = 16,
+                Status = EventStatus.Published,
+                OrganizerId = organizer?.Id
+            };
+
+            pastSession = new EventSession
+            {
+                Event = completedEvent,
+                HallId = hall.Id,
+                StartTime = pastStart,
+                EndTime = pastStart.AddMinutes(110),
+                BasePrice = 250.00m,
+                Status = SessionStatus.Published
+            };
+
+            context.Events.Add(completedEvent);
+            context.EventSessions.Add(pastSession);
+            await context.SaveChangesAsync();
+        }
+
+        if (pastSession is null) return;
+
+        var targetEmails = new[]
+        {
+            "user@ticketing.com",
+            "organizer@ticketing.com",
+            "organizer2@ticketing.com",
+            "admin@ticketing.com"
+        };
+
+        var targetUsers = await context.Users
+            .Where(u => targetEmails.Contains(u.Email))
+            .OrderBy(u => u.Email)
+            .ToListAsync();
+
+        if (targetUsers.Count == 0) return;
+
+        var existingTicketUserIds = await context.Tickets
+            .Where(t => t.SessionId == pastSession.Id)
+            .Select(t => t.UserId)
+            .ToListAsync();
+
+        var existingSeatIds = await context.Tickets
+            .Where(t => t.SessionId == pastSession.Id)
+            .Select(t => t.SeatId)
+            .ToListAsync();
+
+        var availableSeats = await context.Seats
+            .Where(s => s.Hall.Id == hall.Id && s.IsActive && !existingSeatIds.Contains(s.Id))
+            .OrderBy(s => s.RowNumber)
+            .ThenBy(s => s.SeatNumber)
+            .ToListAsync();
+
+        int seatIdx = 0;
+        foreach (var usr in targetUsers)
+        {
+            if (existingTicketUserIds.Contains(usr.Id)) continue;
+            if (seatIdx >= availableSeats.Count) break;
+
+            var seat = availableSeats[seatIdx++];
+            var reservation = new Reservation
+            {
+                UserId = usr.Id,
+                SessionId = pastSession.Id,
+                Status = ReservationStatus.Confirmed,
+                ExpiresAt = pastSession.StartTime.AddDays(-1)
+            };
+
+            var payment = new Payment
+            {
+                Reservation = reservation,
+                UserId = usr.Id,
+                Amount = 250.00m,
+                Currency = "TRY",
+                ProviderName = "Seed",
+                ProviderReference = $"SEED-HIST-{Guid.NewGuid():N}"[..24],
+                Status = PaymentStatus.Success,
+                PaidAt = pastSession.StartTime.AddDays(-2)
+            };
+
+            var suffix = Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
+            var ticket = new Ticket
+            {
+                SessionId = pastSession.Id,
+                SeatId = seat.Id,
+                UserId = usr.Id,
+                Payment = payment,
+                TicketCode = $"BLT-HIST-{suffix}",
+                QrCode = $"BLT-HIST-{suffix}",
+                FinalPrice = 250.00m,
+                Status = TicketStatus.Used,
+                IssuedAt = pastSession.StartTime.AddDays(-2)
+            };
+
+            context.Reservations.Add(reservation);
+            context.Payments.Add(payment);
+            context.Tickets.Add(ticket);
+        }
 
         await context.SaveChangesAsync();
     }

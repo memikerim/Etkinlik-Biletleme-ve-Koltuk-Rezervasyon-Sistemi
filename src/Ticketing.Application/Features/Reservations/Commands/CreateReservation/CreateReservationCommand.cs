@@ -119,14 +119,24 @@ public sealed class CreateReservationCommandHandler
             return Result.Failure<ReservationResponse>(
                 Error.Validation("Session.AlreadyStarted", "Başlamış veya geçmiş bir seans için rezervasyon yapılamaz."));
 
-        var userActiveSeatCount = await _context.ReservationItems
+        var pendingSeatCount = await _context.ReservationItems
             .AsNoTracking()
             .CountAsync(
                 ri => ri.Reservation.UserId == request.UserId &&
                       ri.Reservation.SessionId == session.Id &&
-                      (ri.Reservation.Status == ReservationStatus.Confirmed ||
-                       (ri.Reservation.Status == ReservationStatus.Pending && ri.Reservation.ExpiresAt > now)),
+                      ri.Reservation.Status == ReservationStatus.Pending &&
+                      ri.Reservation.ExpiresAt > now,
                 cancellationToken);
+
+        var activeTicketCount = await _context.Tickets
+            .AsNoTracking()
+            .CountAsync(
+                t => t.UserId == request.UserId &&
+                     t.SessionId == session.Id &&
+                     (t.Status == TicketStatus.Active || t.Status == TicketStatus.Used),
+                cancellationToken);
+
+        var userActiveSeatCount = pendingSeatCount + activeTicketCount;
 
         if (userActiveSeatCount + distinctSeatIds.Count > MaxSeatsPerUserPerSession)
             return Result.Failure<ReservationResponse>(

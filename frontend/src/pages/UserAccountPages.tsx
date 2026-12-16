@@ -92,7 +92,7 @@ export function MyTicketsPage() {
       ) : (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           {data.map((ticket) => {
-            const qrValue = ticket.qrCode?.trim() || ticket.ticketCode;
+            const qrValue = `${window.location.origin}/tickets/verify/${encodeURIComponent(ticket.ticketCode)}`;
             const canRefund =
               ticket.status === 'Active' &&
               Boolean(ticket.paymentId) &&
@@ -241,7 +241,7 @@ export function MyTicketsPage() {
               }`}
             >
               <QRCodeSVG
-                value={selectedQrTicket.qrCode?.trim() || selectedQrTicket.ticketCode}
+                value={`${window.location.origin}/tickets/verify/${encodeURIComponent(selectedQrTicket.ticketCode)}`}
                 size={220}
                 level="M"
               />
