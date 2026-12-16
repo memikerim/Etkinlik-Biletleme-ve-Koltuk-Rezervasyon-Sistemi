@@ -43,50 +43,55 @@ export function ForgotPasswordPage() {
   };
 
   return (
-    <div className="mx-auto max-w-md py-8">
-      <div className="rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
-        <div className="mb-6 text-center">
-          <KeyRound className="mx-auto mb-3 h-10 w-10 text-indigo-600" />
-          <h1 className="text-2xl font-bold text-slate-900">Şifremi Unuttum</h1>
-          <p className="mt-1 text-sm text-slate-500">Sıfırlama bağlantısı için e-postanızı girin.</p>
+    <div className="mx-auto max-w-sm py-6">
+      <div className="rounded-lg border border-[#DADCE0] bg-white p-6">
+        <div className="mb-5 text-center">
+          <div className="mx-auto mb-2.5 flex h-10 w-10 items-center justify-center rounded-full bg-[#E8F0FE] text-[#1A73E8]">
+            <KeyRound className="h-5 w-5" />
+          </div>
+          <h1 className="text-xl font-semibold text-[#202124]">Şifremi Unuttum</h1>
+          <p className="mt-1 text-xs text-[#5F6368]">Sıfırlama bağlantısı için e-postanızı girin.</p>
         </div>
 
         {errorMsg && (
-          <div role="alert" className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">
+          <div
+            role="alert"
+            className="mb-4 rounded-md border border-[#FAD2CF] bg-[#FCE8E6] px-3 py-2 text-xs text-[#C5221F]"
+          >
             {errorMsg}
           </div>
         )}
         {resultMessage && (
-          <div className="mb-4 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">
+          <div className="mb-4 rounded-md border border-[#CEEAD6] bg-[#E6F4EA] p-3 text-xs text-[#137333]">
             <p>{resultMessage}</p>
             {devToken && (
-              <p className="mt-2 break-all font-mono text-xs">
+              <p className="mt-1.5 break-all font-mono text-[11px]">
                 Geliştirme Token: <strong>{devToken}</strong>
               </p>
             )}
-            <Link to="/reset-password" className="mt-2 inline-block font-semibold underline">
+            <Link to="/reset-password" className="mt-2 inline-block font-medium underline">
               Şifre sıfırlama ekranına git &rarr;
             </Link>
           </div>
         )}
 
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+        <form onSubmit={handleSubmit(onSubmit)} className="space-y-3.5">
           <div>
-            <label htmlFor="email" className="block text-sm font-medium text-slate-700">
+            <label htmlFor="email" className="block text-xs font-medium text-[#5F6368]">
               E-posta
             </label>
             <input
               id="email"
               type="email"
               {...register('email')}
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              className="mt-1 w-full rounded-md border border-[#DADCE0] px-3 py-2 text-sm text-[#202124] outline-none focus:border-[#1A73E8]"
             />
-            {errors.email && <p className="mt-1 text-xs text-red-600">{errors.email.message}</p>}
+            {errors.email && <p className="mt-1 text-xs text-[#C5221F]">{errors.email.message}</p>}
           </div>
           <button
             type="submit"
             disabled={isSubmitting}
-            className="w-full rounded-lg bg-indigo-600 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
+            className="w-full rounded-md bg-[#1A73E8] py-2 text-sm font-medium text-white hover:bg-[#1557B0] disabled:opacity-60"
           >
             {isSubmitting ? 'Gönderiliyor...' : 'Sıfırlama Kodu Gönder'}
           </button>
@@ -119,64 +124,67 @@ export function ResetPasswordPage() {
   };
 
   return (
-    <div className="mx-auto max-w-md py-8">
-      <div className="rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
-        <h1 className="mb-4 text-center text-2xl font-bold text-slate-900">Şifre Sıfırla</h1>
+    <div className="mx-auto max-w-sm py-6">
+      <div className="rounded-lg border border-[#DADCE0] bg-white p-6">
+        <h1 className="mb-4 text-center text-xl font-semibold text-[#202124]">Şifre Sıfırla</h1>
         {errorMsg && (
-          <div role="alert" className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">
+          <div
+            role="alert"
+            className="mb-4 rounded-md border border-[#FAD2CF] bg-[#FCE8E6] px-3 py-2 text-xs text-[#C5221F]"
+          >
             {errorMsg}
           </div>
         )}
         {success ? (
-          <div className="rounded-lg bg-emerald-50 p-4 text-center text-sm text-emerald-800">
+          <div className="rounded-md border border-[#CEEAD6] bg-[#E6F4EA] p-3.5 text-center text-xs text-[#137333]">
             Şifreniz başarıyla güncellendi.{' '}
-            <Link to="/login" className="font-semibold underline">
+            <Link to="/login" className="font-medium underline">
               Giriş yap
             </Link>
           </div>
         ) : (
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+          <form onSubmit={handleSubmit(onSubmit)} className="space-y-3.5">
             <div>
-              <label htmlFor="email" className="block text-sm font-medium text-slate-700">
+              <label htmlFor="email" className="block text-xs font-medium text-[#5F6368]">
                 E-posta
               </label>
               <input
                 id="email"
                 type="email"
                 {...register('email')}
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                className="mt-1 w-full rounded-md border border-[#DADCE0] px-3 py-2 text-sm text-[#202124] outline-none focus:border-[#1A73E8]"
               />
-              {errors.email && <p className="mt-1 text-xs text-red-600">{errors.email.message}</p>}
+              {errors.email && <p className="mt-1 text-xs text-[#C5221F]">{errors.email.message}</p>}
             </div>
             <div>
-              <label htmlFor="token" className="block text-sm font-medium text-slate-700">
+              <label htmlFor="token" className="block text-xs font-medium text-[#5F6368]">
                 Sıfırlama Tokenı
               </label>
               <input
                 id="token"
                 {...register('token')}
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                className="mt-1 w-full rounded-md border border-[#DADCE0] px-3 py-2 text-sm text-[#202124] outline-none focus:border-[#1A73E8]"
               />
-              {errors.token && <p className="mt-1 text-xs text-red-600">{errors.token.message}</p>}
+              {errors.token && <p className="mt-1 text-xs text-[#C5221F]">{errors.token.message}</p>}
             </div>
             <div>
-              <label htmlFor="newPassword" className="block text-sm font-medium text-slate-700">
+              <label htmlFor="newPassword" className="block text-xs font-medium text-[#5F6368]">
                 Yeni Şifre
               </label>
               <input
                 id="newPassword"
                 type="password"
                 {...register('newPassword')}
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                className="mt-1 w-full rounded-md border border-[#DADCE0] px-3 py-2 text-sm text-[#202124] outline-none focus:border-[#1A73E8]"
               />
               {errors.newPassword && (
-                <p className="mt-1 text-xs text-red-600">{errors.newPassword.message}</p>
+                <p className="mt-1 text-xs text-[#C5221F]">{errors.newPassword.message}</p>
               )}
             </div>
             <button
               type="submit"
               disabled={isSubmitting}
-              className="w-full rounded-lg bg-indigo-600 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
+              className="w-full rounded-md bg-[#1A73E8] py-2 text-sm font-medium text-white hover:bg-[#1557B0] disabled:opacity-60"
             >
               {isSubmitting ? 'Güncelleniyor...' : 'Şifreyi Güncelle'}
             </button>

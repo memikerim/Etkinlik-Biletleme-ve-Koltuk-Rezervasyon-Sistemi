@@ -60,16 +60,16 @@ export function MyTicketsPage() {
   if (isError) return <ErrorState message={extractProblemMessage(error)} onRetry={() => refetch()} />;
 
   return (
-    <div className="space-y-6">
-      <h1 className="text-2xl font-bold text-slate-900">Biletlerim</h1>
+    <div className="space-y-4">
+      <h1 className="text-xl font-semibold text-[#202124]">Biletlerim</h1>
 
       {refundFeedback && (
         <div
           role="alert"
-          className={`rounded-xl border p-4 text-sm font-medium ${
+          className={`rounded-lg border px-3.5 py-2.5 text-xs font-medium ${
             refundFeedback.type === 'success'
-              ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-              : 'border-red-200 bg-red-50 text-red-700'
+              ? 'border-[#CEEAD6] bg-[#E6F4EA] text-[#137333]'
+              : 'border-[#FAD2CF] bg-[#FCE8E6] text-[#C5221F]'
           }`}
         >
           {refundFeedback.message}
@@ -83,14 +83,14 @@ export function MyTicketsPage() {
           action={
             <Link
               to="/"
-              className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
+              className="rounded-md bg-[#1A73E8] px-3.5 py-1.5 text-xs font-medium text-white hover:bg-[#1557B0]"
             >
               Etkinlikleri Keşfet
             </Link>
           }
         />
       ) : (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
           {data.map((ticket) => {
             const qrValue = `${window.location.origin}/tickets/verify/${encodeURIComponent(ticket.ticketCode)}`;
             const canRefund =
@@ -101,27 +101,27 @@ export function MyTicketsPage() {
             return (
               <div
                 key={ticket.ticketId}
-                className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+                className="flex flex-col justify-between rounded-lg border border-[#DADCE0] bg-white p-4"
               >
-                <div className="flex items-start justify-between gap-4">
+                <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <span
-                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                      className={`inline-flex items-center gap-1 rounded px-2 py-0.5 text-[11px] font-medium ${
                         ticket.status === 'Active'
-                          ? 'bg-indigo-50 text-indigo-700'
+                          ? 'bg-[#E6F4EA] text-[#137333]'
                           : ticket.status === 'Refunded'
-                            ? 'bg-amber-50 text-amber-700'
-                            : 'bg-slate-100 text-slate-600'
+                            ? 'bg-[#FEF7E0] text-[#B06000]'
+                            : 'bg-[#F1F3F4] text-[#5F6368]'
                       }`}
                     >
-                      <Ticket className="h-3.5 w-3.5" />
+                      <Ticket className="h-3 w-3" />
                       {translateStatus(ticket.status)}
                     </span>
-                    <h2 className="mt-2 text-lg font-bold text-slate-900">{ticket.eventTitle}</h2>
-                    <p className="text-xs text-slate-500">
+                    <h2 className="mt-1.5 text-base font-semibold text-[#202124]">{ticket.eventTitle}</h2>
+                    <p className="text-xs text-[#5F6368]">
                       {ticket.venueName} — {ticket.hallName}
                     </p>
-                    <p className="mt-1 text-xs text-slate-600">
+                    <p className="mt-0.5 text-xs text-[#5F6368]">
                       {new Date(ticket.sessionStartTime).toLocaleString('tr-TR', {
                         dateStyle: 'medium',
                         timeStyle: 'short',
@@ -133,21 +133,21 @@ export function MyTicketsPage() {
                     type="button"
                     onClick={() => setSelectedQrTicket(ticket)}
                     title="QR Kodu Büyüt"
-                    className="group relative flex shrink-0 flex-col items-center rounded-xl border border-slate-200 bg-white p-2 shadow-xs transition hover:border-indigo-300 hover:shadow-sm"
+                    className="flex shrink-0 flex-col items-center rounded-md border border-[#DADCE0] bg-white p-1.5 transition hover:border-[#1A73E8]"
                   >
-                    <QRCodeSVG value={qrValue} size={76} level="M" />
-                    <span className="mt-1 inline-flex items-center gap-1 text-[10px] font-semibold text-indigo-600">
-                      <Maximize2 className="h-3 w-3" />
+                    <QRCodeSVG value={qrValue} size={68} level="M" />
+                    <span className="mt-1 inline-flex items-center gap-1 text-[10px] font-medium text-[#1A73E8]">
+                      <Maximize2 className="h-2.5 w-2.5" />
                       Büyüt
                     </span>
                   </button>
                 </div>
 
-                <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3 text-sm">
-                  <span className="font-semibold text-slate-800">
+                <div className="mt-3 flex items-center justify-between border-t border-[#E8EAED] pt-2.5 text-xs">
+                  <span className="font-medium text-[#202124]">
                     Sıra {ticket.rowNumber} &bull; Koltuk {ticket.seatNumber}
                   </span>
-                  <span className="font-bold text-indigo-600">
+                  <span className="text-sm font-semibold text-[#1A73E8]">
                     {ticket.finalPrice.toLocaleString('tr-TR', {
                       style: 'currency',
                       currency: 'TRY',
@@ -156,7 +156,7 @@ export function MyTicketsPage() {
                 </div>
 
                 <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-                  <p className="rounded-lg bg-slate-50 px-3 py-1.5 font-mono text-xs text-slate-600">
+                  <p className="rounded bg-[#F8F9FA] px-2.5 py-1 font-mono text-xs text-[#5F6368]">
                     Kod: {ticket.ticketCode}
                   </p>
                   {canRefund && (
@@ -164,9 +164,9 @@ export function MyTicketsPage() {
                       type="button"
                       disabled={refundMutation.isPending}
                       onClick={() => handleRefund(ticket)}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-100 disabled:opacity-60"
+                      className="inline-flex items-center gap-1 rounded-md border border-[#FAD2CF] bg-[#FCE8E6] px-2.5 py-1 text-xs font-medium text-[#C5221F] hover:bg-[#FAD2CF]/60 disabled:opacity-60"
                     >
-                      <RotateCcw className="h-3.5 w-3.5" />
+                      <RotateCcw className="h-3 w-3" />
                       İade Et
                     </button>
                   )}
@@ -179,23 +179,23 @@ export function MyTicketsPage() {
 
       {selectedQrTicket && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
           onClick={() => setSelectedQrTicket(null)}
         >
           <div
-            className="w-full max-w-sm rounded-2xl bg-white p-6 text-center shadow-xl"
+            className="w-full max-w-sm rounded-lg border border-[#DADCE0] bg-white p-5 text-center shadow-md"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <h2 className="text-lg font-bold text-slate-900">Bilet QR Kodu</h2>
+                <h2 className="text-base font-semibold text-[#202124]">Bilet QR Kodu</h2>
                 <span
-                  className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                  className={`rounded px-2 py-0.5 text-xs font-medium ${
                     selectedQrTicket.status === 'Active'
-                      ? 'bg-emerald-50 text-emerald-700'
+                      ? 'bg-[#E6F4EA] text-[#137333]'
                       : selectedQrTicket.status === 'Refunded'
-                        ? 'bg-amber-50 text-amber-700'
-                        : 'bg-rose-50 text-rose-700'
+                        ? 'bg-[#FEF7E0] text-[#B06000]'
+                        : 'bg-[#FCE8E6] text-[#C5221F]'
                   }`}
                 >
                   {translateStatus(selectedQrTicket.status)}
@@ -205,28 +205,28 @@ export function MyTicketsPage() {
                 type="button"
                 onClick={() => setSelectedQrTicket(null)}
                 aria-label="Kapat"
-                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                className="rounded-md p-1 text-[#5F6368] hover:bg-[#F1F3F4] hover:text-[#202124]"
               >
-                <X className="h-5 w-5" />
+                <X className="h-4 w-4" />
               </button>
             </div>
 
-            <p className="mt-2 text-sm font-bold text-slate-900">{selectedQrTicket.eventTitle}</p>
-            <p className="mt-0.5 text-xs text-slate-500">
+            <p className="mt-2 text-sm font-semibold text-[#202124]">{selectedQrTicket.eventTitle}</p>
+            <p className="text-xs text-[#5F6368]">
               {selectedQrTicket.venueName} — {selectedQrTicket.hallName}
             </p>
-            <p className="mt-0.5 text-xs font-medium text-slate-600">
+            <p className="mt-0.5 text-xs text-[#5F6368]">
               {new Date(selectedQrTicket.sessionStartTime).toLocaleString('tr-TR', {
                 dateStyle: 'medium',
                 timeStyle: 'short',
               })}
             </p>
-            <p className="mt-1 text-xs font-semibold text-indigo-700">
+            <p className="mt-1 text-xs font-medium text-[#1A73E8]">
               Sıra {selectedQrTicket.rowNumber} &bull; Koltuk {selectedQrTicket.seatNumber}
             </p>
 
             {selectedQrTicket.status !== 'Active' && (
-              <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800">
+              <div className="mt-2.5 rounded-md border border-[#FEEFC3] bg-[#FEF7E0] px-3 py-2 text-xs font-medium text-[#B06000]">
                 {selectedQrTicket.status === 'Used'
                   ? 'Bu bilet kapıda kullanılmıştır; tekrar girişte geçerli değildir.'
                   : selectedQrTicket.status === 'Refunded'
@@ -236,17 +236,17 @@ export function MyTicketsPage() {
             )}
 
             <div
-              className={`my-4 flex justify-center rounded-xl border border-slate-200 bg-white p-4 ${
+              className={`my-3.5 flex justify-center rounded-md border border-[#DADCE0] bg-white p-3.5 ${
                 selectedQrTicket.status !== 'Active' ? 'opacity-50' : ''
               }`}
             >
               <QRCodeSVG
                 value={`${window.location.origin}/tickets/verify/${encodeURIComponent(selectedQrTicket.ticketCode)}`}
-                size={220}
+                size={200}
                 level="M"
               />
             </div>
-            <p className="rounded-lg bg-slate-50 px-3 py-2 font-mono text-xs font-semibold text-slate-700">
+            <p className="rounded bg-[#F8F9FA] px-3 py-1.5 font-mono text-xs font-medium text-[#202124]">
               {selectedQrTicket.ticketCode}
             </p>
           </div>
@@ -255,6 +255,7 @@ export function MyTicketsPage() {
     </div>
   );
 }
+
 export function MyReservationsPage() {
   const queryClient = useQueryClient();
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -306,15 +307,15 @@ export function MyReservationsPage() {
   if (isError) return <ErrorState message={extractProblemMessage(error)} onRetry={() => refetch()} />;
 
   return (
-    <div className="space-y-6">
-      <h1 className="text-2xl font-bold text-slate-900">Rezervasyonlarım</h1>
+    <div className="space-y-4">
+      <h1 className="text-xl font-semibold text-[#202124]">Rezervasyonlarım</h1>
       {data.length === 0 ? (
         <EmptyState
           title="Rezervasyon bulunamadı"
           description="Koltuk seçtiğinizde aktif ve geçmiş rezervasyonlarınız burada listelenir."
         />
       ) : (
-        <div className="space-y-4">
+        <div className="space-y-2.5">
           {data.map((res) => {
             const isExpiredLocally =
               res.status === 'Pending' && new Date(res.expiresAt).getTime() <= nowMs;
@@ -324,30 +325,30 @@ export function MyReservationsPage() {
             return (
               <div
                 key={res.reservationId}
-                className="flex flex-col justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:flex-row sm:items-center"
+                className="flex flex-col justify-between gap-3 rounded-lg border border-[#DADCE0] bg-white p-4 sm:flex-row sm:items-center"
               >
                 <div>
                   <div className="flex items-center gap-2">
-                    <h2 className="font-bold text-slate-900">{res.eventTitle}</h2>
-                    <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700">
+                    <h2 className="text-sm font-semibold text-[#202124]">{res.eventTitle}</h2>
+                    <span className="rounded bg-[#F1F3F4] px-2 py-0.5 text-[11px] font-medium text-[#5F6368]">
                       {translateStatus(displayStatus)}
                     </span>
                   </div>
-                  <p className="mt-1 text-xs text-slate-500">
+                  <p className="mt-1 text-xs text-[#5F6368]">
                     Koltuklar: {res.items.map((i) => `${i.rowNumber}${i.seatNumber}`).join(', ')}
                   </p>
-                  <p className="mt-1 text-xs text-slate-500">
+                  <p className="mt-0.5 text-xs text-[#5F6368]">
                     Son Geçerlilik: {new Date(res.expiresAt).toLocaleString('tr-TR')}
                   </p>
                 </div>
-                <div className="flex flex-wrap items-center gap-3">
-                  <span className="text-base font-bold text-indigo-600">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <span className="text-sm font-semibold text-[#1A73E8]">
                     {res.totalPrice.toLocaleString('tr-TR', { style: 'currency', currency: 'TRY' })}
                   </span>
                   {isActivePending && (
                     <Link
                       to={`/sessions/${res.sessionId}/seats?reservationId=${res.reservationId}`}
-                      className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700"
+                      className="rounded-md bg-[#1A73E8] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#1557B0]"
                     >
                       Ödemeye Devam Et
                     </Link>
@@ -356,7 +357,7 @@ export function MyReservationsPage() {
                     <button
                       type="button"
                       onClick={() => cancelMutation.mutate(res.reservationId)}
-                      className="rounded-lg border border-red-200 px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50"
+                      className="rounded-md border border-[#FAD2CF] px-3 py-1.5 text-xs font-medium text-[#C5221F] hover:bg-[#FCE8E6]"
                     >
                       İptal Et
                     </button>
@@ -370,6 +371,7 @@ export function MyReservationsPage() {
     </div>
   );
 }
+
 export function FavoritesPage() {
   const queryClient = useQueryClient();
   const { data = [], isLoading, isError, error, refetch } = useQuery({
@@ -386,32 +388,32 @@ export function FavoritesPage() {
   if (isError) return <ErrorState message={extractProblemMessage(error)} onRetry={() => refetch()} />;
 
   return (
-    <div className="space-y-6">
-      <h1 className="text-2xl font-bold text-slate-900">Favori Etkinliklerim</h1>
+    <div className="space-y-4">
+      <h1 className="text-xl font-semibold text-[#202124]">Favori Etkinliklerim</h1>
       {data.length === 0 ? (
         <EmptyState
           title="Favori listeniz boş"
           description="Beğendiğiniz etkinlikleri favorilere ekleyerek kolayca takip edebilirsiniz."
         />
       ) : (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
           {data.map((fav) => (
             <div
               key={fav.eventId}
-              className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+              className="flex flex-col justify-between rounded-lg border border-[#DADCE0] bg-white p-4"
             >
               <div>
-                <span className="inline-flex items-center gap-1 text-xs font-semibold text-rose-600">
+                <span className="inline-flex items-center gap-1 text-xs font-medium text-[#C5221F]">
                   <Heart className="h-3.5 w-3.5 fill-current" />
                   {fav.category}
                 </span>
-                <h2 className="mt-2 font-bold text-slate-900">{fav.title}</h2>
-                <p className="mt-1 text-xs text-slate-500">Durum: {translateStatus(fav.status)}</p>
+                <h2 className="mt-1.5 text-sm font-semibold text-[#202124]">{fav.title}</h2>
+                <p className="mt-0.5 text-xs text-[#5F6368]">Durum: {translateStatus(fav.status)}</p>
               </div>
-              <div className="mt-4 flex items-center justify-between gap-2">
+              <div className="mt-3.5 flex items-center justify-between gap-2">
                 <Link
                   to={`/events/${fav.eventId}`}
-                  className="flex-1 rounded-lg bg-indigo-600 py-2 text-center text-xs font-semibold text-white hover:bg-indigo-700"
+                  className="flex-1 rounded-md bg-[#1A73E8] py-1.5 text-center text-xs font-medium text-white hover:bg-[#1557B0]"
                 >
                   Etkinliğe Git
                 </Link>
@@ -419,7 +421,7 @@ export function FavoritesPage() {
                   type="button"
                   onClick={() => removeMutation.mutate(fav.eventId)}
                   aria-label="Favorilerden çıkar"
-                  className="rounded-lg border border-slate-200 p-2 text-slate-500 hover:bg-red-50 hover:text-red-600"
+                  className="rounded-md border border-[#DADCE0] p-1.5 text-[#5F6368] hover:bg-[#FCE8E6] hover:text-[#C5221F]"
                 >
                   <Trash2 className="h-4 w-4" />
                 </button>
@@ -491,23 +493,23 @@ export function NotificationsPage() {
   if (isError) return <ErrorState message={extractProblemMessage(error)} onRetry={() => refetch()} />;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold text-slate-900">Bildirimler</h1>
+        <h1 className="text-xl font-semibold text-[#202124]">Bildirimler</h1>
         {data.some((n) => !n.isRead) && (
           <button
             type="button"
             onClick={() => markAllMutation.mutate()}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            className="inline-flex items-center gap-1.5 rounded-md border border-[#DADCE0] bg-white px-3 py-1.5 text-xs font-medium text-[#202124] hover:bg-[#F8F9FA]"
           >
-            <CheckCheck className="h-4 w-4" />
+            <CheckCheck className="h-3.5 w-3.5 text-[#1A73E8]" />
             Tümünü Okundu İşaretle
           </button>
         )}
       </div>
 
       {downloadError && (
-        <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm font-medium text-red-700">
+        <div role="alert" className="rounded-lg border border-[#FAD2CF] bg-[#FCE8E6] px-3.5 py-2.5 text-xs font-medium text-[#C5221F]">
           {downloadError}
         </div>
       )}
@@ -518,7 +520,7 @@ export function NotificationsPage() {
           description="Rezervasyon, ödeme ve etkinlik güncellemeleri burada görünecektir."
         />
       ) : (
-        <div className="space-y-3">
+        <div className="space-y-2">
           {data.map((n) => {
             const csvMatch = n.message.match(/([a-zA-Z0-9_-]+\.csv)/i);
             const csvFileName = csvMatch ? csvMatch[1] : null;
@@ -526,17 +528,17 @@ export function NotificationsPage() {
             return (
               <div
                 key={n.id}
-                className={`flex items-start justify-between gap-4 rounded-2xl border p-4 ${
-                  n.isRead ? 'border-slate-200 bg-white' : 'border-indigo-200 bg-indigo-50/50'
+                className={`flex items-start justify-between gap-3 rounded-lg border px-4 py-3 ${
+                  n.isRead ? 'border-[#DADCE0] bg-white' : 'border-[#D2E3FC] bg-[#E8F0FE]/60'
                 }`}
               >
-                <div className="flex gap-3">
-                  <Bell className="mt-0.5 h-5 w-5 shrink-0 text-indigo-600" />
+                <div className="flex gap-2.5">
+                  <Bell className="mt-0.5 h-4 w-4 shrink-0 text-[#1A73E8]" />
                   <div>
-                    <h2 className="text-sm font-bold text-slate-900">{n.title}</h2>
-                    <p className="mt-1 text-sm text-slate-600">{n.message}</p>
-                    <div className="mt-2 flex flex-wrap items-center gap-3">
-                      <p className="text-xs text-slate-400">
+                    <h2 className="text-sm font-medium text-[#202124]">{n.title}</h2>
+                    <p className="mt-0.5 text-xs text-[#5F6368]">{n.message}</p>
+                    <div className="mt-1.5 flex flex-wrap items-center gap-2.5">
+                      <p className="text-[11px] text-[#5F6368]">
                         {new Date(n.createdAt).toLocaleString('tr-TR')}
                       </p>
                       {csvFileName && (
@@ -544,9 +546,9 @@ export function NotificationsPage() {
                           type="button"
                           disabled={downloadingFile === csvFileName}
                           onClick={() => void handleDownloadCsv(csvFileName)}
-                          className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1 text-xs font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-50"
+                          className="inline-flex items-center gap-1 rounded-md bg-[#137333] px-2.5 py-1 text-[11px] font-medium text-white hover:opacity-90 disabled:opacity-50"
                         >
-                          <Download className="h-3.5 w-3.5" />
+                          <Download className="h-3 w-3" />
                           {downloadingFile === csvFileName ? 'İndiriliyor...' : 'CSV İndir'}
                         </button>
                       )}
@@ -557,7 +559,7 @@ export function NotificationsPage() {
                   <button
                     type="button"
                     onClick={() => markReadMutation.mutate(n.id)}
-                    className="shrink-0 rounded-lg bg-white px-3 py-1 text-xs font-semibold text-indigo-600 shadow-xs hover:bg-indigo-50"
+                    className="shrink-0 rounded-md border border-[#DADCE0] bg-white px-2.5 py-1 text-xs font-medium text-[#1A73E8] hover:bg-[#F8F9FA]"
                   >
                     Okundu
                   </button>

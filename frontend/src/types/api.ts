@@ -184,6 +184,13 @@ export interface ExtendReservationResponse {
 }
 
 // Payments & Tickets
+export interface CreatePaymentCardInput {
+  cardHolderName: string;
+  cardNumber: string;
+  expiry: string;
+  cvc: string;
+}
+
 export interface IssuedTicketDto {
   ticketId: string;
   ticketCode: string;

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CheckCircle2, QrCode, ShieldCheck, XCircle, AlertTriangle, ArrowLeft } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, CheckCircle2, QrCode, ShieldCheck, XCircle } from 'lucide-react';
 import { ticketsApi } from '../api/endpoints';
 import { extractProblemMessage } from '../api/client';
 import { useAuthStore } from '../store/authStore';
@@ -37,87 +37,87 @@ export default function TicketVerifyPage() {
   const info = infoQuery.data;
 
   return (
-    <div className="mx-auto max-w-lg py-6">
-      <div className="rounded-lg border border-slate-200 bg-white p-6 shadow-xs">
-        <div className="flex items-center gap-3 border-b border-slate-100 pb-4">
-          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-50 text-blue-600">
+    <div className="mx-auto max-w-md py-4">
+      <div className="rounded-lg border border-[#DADCE0] bg-white p-5">
+        <div className="flex items-center gap-3 border-b border-[#E8EAED] pb-3.5">
+          <div className="flex h-9 w-9 items-center justify-center rounded-md bg-[#E8F0FE] text-[#1A73E8]">
             <QrCode className="h-5 w-5" />
           </div>
           <div>
-            <h1 className="text-lg font-semibold text-slate-900">Bilet Doğrulama</h1>
-            <p className="text-xs text-slate-500">Karekod giriş kontrol ekranı</p>
+            <h1 className="text-base font-semibold text-[#202124]">Bilet Doğrulama</h1>
+            <p className="text-xs text-[#5F6368]">Karekod giriş kontrol ekranı</p>
           </div>
         </div>
 
         {infoQuery.isError || !info ? (
-          <div className="mt-5 rounded-lg border border-red-200 bg-red-50 p-4">
-            <div className="flex items-start gap-3">
-              <XCircle className="mt-0.5 h-5 w-5 shrink-0 text-red-600" />
+          <div className="mt-4 rounded-md border border-[#FAD2CF] bg-[#FCE8E6] p-3.5">
+            <div className="flex items-start gap-2.5">
+              <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#C5221F]" />
               <div>
-                <h2 className="text-sm font-semibold text-red-900">Bilet Doğrulanamadı</h2>
-                <p className="mt-1 text-sm text-red-700">
+                <h2 className="text-xs font-semibold text-[#C5221F]">Bilet Doğrulanamadı</h2>
+                <p className="mt-0.5 text-xs text-[#C5221F]">
                   {extractProblemMessage(infoQuery.error, 'Bu koda ait geçerli bir bilet bulunamadı.')}
                 </p>
               </div>
             </div>
           </div>
         ) : (
-          <div className="mt-5 space-y-4">
+          <div className="mt-4 space-y-3.5">
             <div
-              className={`flex items-start gap-3 rounded-lg border p-4 ${
+              className={`flex items-start gap-2.5 rounded-md border p-3.5 ${
                 info.isValidForEntry
-                  ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+                  ? 'border-[#CEEAD6] bg-[#E6F4EA] text-[#137333]'
                   : info.status === 'Used'
-                    ? 'border-amber-200 bg-amber-50 text-amber-900'
-                    : 'border-red-200 bg-red-50 text-red-900'
+                    ? 'border-[#FEEFC3] bg-[#FEF7E0] text-[#B06000]'
+                    : 'border-[#FAD2CF] bg-[#FCE8E6] text-[#C5221F]'
               }`}
             >
               {info.isValidForEntry ? (
-                <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
+                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
               ) : info.status === 'Used' ? (
-                <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
               ) : (
-                <XCircle className="mt-0.5 h-5 w-5 shrink-0 text-red-600" />
+                <XCircle className="mt-0.5 h-4 w-4 shrink-0" />
               )}
               <div>
-                <p className="text-sm font-semibold">
+                <p className="text-xs font-semibold">
                   {info.isValidForEntry
                     ? 'Geçerli Bilet'
                     : info.status === 'Used'
                       ? 'Kullanılmış Bilet'
                       : 'Geçersiz Bilet'}
                 </p>
-                <p className="mt-0.5 text-xs opacity-90">{info.message}</p>
+                <p className="mt-0.5 text-xs">{info.message}</p>
               </div>
             </div>
 
-            <dl className="divide-y divide-slate-100 rounded-lg border border-slate-200 text-sm">
-              <div className="flex justify-between px-4 py-2.5">
-                <dt className="text-slate-500">Etkinlik</dt>
-                <dd className="font-medium text-slate-900">{info.eventTitle}</dd>
+            <dl className="divide-y divide-[#E8EAED] rounded-md border border-[#DADCE0] text-xs">
+              <div className="flex justify-between px-3.5 py-2">
+                <dt className="text-[#5F6368]">Etkinlik</dt>
+                <dd className="font-medium text-[#202124]">{info.eventTitle}</dd>
               </div>
-              <div className="flex justify-between px-4 py-2.5">
-                <dt className="text-slate-500">Seans Tarihi</dt>
-                <dd className="font-medium text-slate-900">
+              <div className="flex justify-between px-3.5 py-2">
+                <dt className="text-[#5F6368]">Seans Tarihi</dt>
+                <dd className="font-medium text-[#202124]">
                   {new Date(info.sessionStartTime).toLocaleString('tr-TR')}
                 </dd>
               </div>
-              <div className="flex justify-between px-4 py-2.5">
-                <dt className="text-slate-500">Koltuk</dt>
-                <dd className="font-semibold text-slate-900">{info.seatLabel}</dd>
+              <div className="flex justify-between px-3.5 py-2">
+                <dt className="text-[#5F6368]">Koltuk</dt>
+                <dd className="font-semibold text-[#202124]">{info.seatLabel}</dd>
               </div>
-              <div className="flex justify-between px-4 py-2.5">
-                <dt className="text-slate-500">Bilet Kodu</dt>
-                <dd className="font-mono text-xs text-slate-700">{info.ticketCode}</dd>
+              <div className="flex justify-between px-3.5 py-2">
+                <dt className="text-[#5F6368]">Bilet Kodu</dt>
+                <dd className="font-mono text-[#5F6368]">{info.ticketCode}</dd>
               </div>
             </dl>
 
             {actionMsg && (
               <div
-                className={`rounded-lg border px-3 py-2 text-xs font-medium ${
+                className={`rounded-md border px-3 py-2 text-xs font-medium ${
                   actionMsg.type === 'ok'
-                    ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-                    : 'border-red-200 bg-red-50 text-red-700'
+                    ? 'border-[#CEEAD6] bg-[#E6F4EA] text-[#137333]'
+                    : 'border-[#FAD2CF] bg-[#FCE8E6] text-[#C5221F]'
                 }`}
               >
                 {actionMsg.text}
@@ -129,7 +129,7 @@ export default function TicketVerifyPage() {
                 type="button"
                 disabled={validateMutation.isPending}
                 onClick={() => validateMutation.mutate()}
-                className="flex w-full items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:opacity-60"
+                className="flex w-full items-center justify-center gap-1.5 rounded-md bg-[#1A73E8] px-4 py-2 text-xs font-medium text-white hover:bg-[#1557B0] disabled:opacity-60"
               >
                 <ShieldCheck className="h-4 w-4" />
                 {validateMutation.isPending ? 'Onaylanıyor...' : 'Kapı Girişini Onayla (Kullanıldı İşaretle)'}
@@ -138,10 +138,10 @@ export default function TicketVerifyPage() {
           </div>
         )}
 
-        <div className="mt-5 border-t border-slate-100 pt-4">
+        <div className="mt-4 border-t border-[#E8EAED] pt-3.5">
           <Link
             to="/"
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-blue-600 hover:underline"
+            className="inline-flex items-center gap-1 text-xs font-medium text-[#1A73E8] hover:underline"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             Etkinliklere Dön

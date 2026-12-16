@@ -1,7 +1,8 @@
-﻿using MediatR;
+using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using Ticketing.Application.Abstractions;
 using Ticketing.Application.Features.Payments.Commands.CompletePayment;
 using Ticketing.Application.Features.Payments.Commands.ConfirmPayment;
 using Ticketing.Application.Features.Payments.Commands.CreatePayment;
@@ -34,7 +35,17 @@ public class PaymentsController : BaseApiController
         if (userId is null)
             return Unauthorized();
 
-        var command = new CreatePaymentCommand(userId.Value, request.ReservationId, request.Provider, idempotencyKey);
+        var hasCardInput =
+            request.CardHolderName is not null ||
+            request.CardNumber is not null ||
+            request.Expiry is not null ||
+            request.Cvc is not null;
+
+        var card = hasCardInput
+            ? new PaymentCardDetails(request.CardHolderName, request.CardNumber, request.Expiry, request.Cvc)
+            : null;
+
+        var command = new CreatePaymentCommand(userId.Value, request.ReservationId, request.Provider, idempotencyKey, card);
         var result = await _sender.Send(command, cancellationToken);
 
         return result.IsSuccess

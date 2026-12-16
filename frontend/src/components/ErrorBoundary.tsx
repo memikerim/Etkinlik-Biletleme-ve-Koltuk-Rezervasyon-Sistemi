@@ -27,19 +27,19 @@ export class ErrorBoundary extends Component<Props, State> {
   public render() {
     if (this.state.hasError) {
       return (
-        <div className="flex min-h-screen items-center justify-center bg-slate-50 p-6">
-          <div className="w-full max-w-md rounded-2xl border border-red-200 bg-white p-8 text-center shadow-sm">
-            <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-red-50 text-red-600">
-              <AlertTriangle className="h-6 w-6" />
+        <div className="flex min-h-screen items-center justify-center bg-[#F8F9FA] p-4">
+          <div className="w-full max-w-md rounded-lg border border-[#DADCE0] bg-white p-6 text-center">
+            <div className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-full bg-[#FCE8E6] text-[#C5221F]">
+              <AlertTriangle className="h-5 w-5" />
             </div>
-            <h1 className="text-xl font-bold text-slate-900">Bir şeyler ters gitti</h1>
-            <p className="mt-2 text-sm text-slate-600">
+            <h1 className="text-lg font-semibold text-[#202124]">Bir şeyler ters gitti</h1>
+            <p className="mt-1.5 text-sm text-[#5F6368]">
               {this.state.message || 'Beklenmeyen bir arayüz hatası oluştu.'}
             </p>
             <button
               type="button"
               onClick={() => window.location.reload()}
-              className="mt-6 inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700"
+              className="mt-5 inline-flex items-center gap-1.5 rounded-md bg-[#1A73E8] px-4 py-2 text-sm font-medium text-white hover:bg-[#1557B0]"
             >
               <RotateCcw className="h-4 w-4" />
               Sayfayı Yenile

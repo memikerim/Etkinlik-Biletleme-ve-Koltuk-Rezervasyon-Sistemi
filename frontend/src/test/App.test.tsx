@@ -10,7 +10,7 @@ import { ProtectedRoute } from '../components/ProtectedRoute';
 import { UnauthorizedPage } from '../pages/StatusPages';
 import { ErrorState } from '../components/States';
 import { useAuthStore } from '../store/authStore';
-import { eventsApi } from '../api/endpoints';
+import { eventsApi, paymentsApi, reservationsApi } from '../api/endpoints';
 
 vi.mock('../hooks/useSeatHub', () => ({
   useSeatHub: () => 'connected',
@@ -146,5 +146,111 @@ describe('Frontend temel bileşen ve akış testleri', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Sunucuya erişilemedi.');
     await user.click(screen.getByRole('button', { name: /tekrar dene/i }));
     expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
+  it('Test ödeme formunda başarılı test kartı kısayolu ile ödeme tamamlanıp QR bilet üretilir', async () => {
+    useAuthStore.getState().setAuth({
+      accessToken: 'fake-token',
+      refreshToken: 'fake-refresh',
+      refreshTokenExpiresAt: new Date(Date.now() + 3600_000).toISOString(),
+      email: 'user@ticketing.com',
+      role: 'Customer',
+    });
+
+    vi.spyOn(eventsApi, 'getSeatAvailability').mockResolvedValue({
+      sessionId: 'sess-1',
+      eventTitle: 'Test Konseri',
+      hallName: 'Ana Salon',
+      startTime: new Date(Date.now() + 86_400_000).toISOString(),
+      totalSeats: 1,
+      availableCount: 1,
+      lockedCount: 0,
+      soldCount: 0,
+      inactiveCount: 0,
+      seats: [
+        { seatId: 's1', rowNumber: 'A', seatNumber: 1, category: 'Vip', price: 500, status: 'Available' },
+      ],
+    });
+
+    vi.spyOn(reservationsApi, 'create').mockResolvedValue({
+      reservationId: 'res-1',
+      sessionId: 'sess-1',
+      eventTitle: 'Test Konseri',
+      sessionStartTime: new Date(Date.now() + 86_400_000).toISOString(),
+      status: 'Pending',
+      expiresAt: new Date(Date.now() + 600_000).toISOString(),
+      totalPrice: 500,
+      items: [{ seatId: 's1', rowNumber: 'A', seatNumber: 1, category: 'Vip', price: 500 }],
+    });
+
+    const createPaymentSpy = vi.spyOn(paymentsApi, 'create').mockResolvedValue({
+      paymentId: 'pay-1',
+      reservationId: 'res-1',
+      amount: 500,
+      currency: 'TRY',
+      providerName: 'StripeTest',
+      providerReference: 'pi_sandbox_test123',
+      status: 'Pending',
+      tickets: [],
+    });
+
+    vi.spyOn(paymentsApi, 'complete').mockResolvedValue({
+      paymentId: 'pay-1',
+      reservationId: 'res-1',
+      amount: 500,
+      currency: 'TRY',
+      providerName: 'StripeTest',
+      providerReference: 'pi_sandbox_test123',
+      status: 'Success',
+      paidAt: new Date().toISOString(),
+      tickets: [
+        {
+          ticketId: 't-1',
+          ticketCode: 'TCK-TEST-4242',
+          qrCode: 'QR-TEST-4242',
+          rowNumber: 'A',
+          seatNumber: 1,
+          finalPrice: 500,
+          status: 'Active',
+          issuedAt: new Date().toISOString(),
+        },
+      ],
+    });
+
+    const user = userEvent.setup();
+    renderWithProviders(
+      <Routes>
+        <Route path="/sessions/:sessionId/seats" element={<SeatSelectionPage />} />
+      </Routes>,
+      ['/sessions/sess-1/seats'],
+    );
+
+    const seatBtn = await screen.findByRole('button', { name: /Sıra A Koltuk 1/i });
+    await user.click(seatBtn);
+    await user.click(screen.getByRole('button', { name: /Seçili Koltukları Rezerve Et/i }));
+
+    expect(await screen.findByText(/Test \/ Sandbox Ödeme Ortamı/i)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Başarılı Test Kartı \(4242\.\.\.\)/i }));
+    expect(screen.getByLabelText(/Kart Numarası/i)).toHaveValue('4242 4242 4242 4242');
+
+    await user.click(screen.getByRole('button', { name: /Test Ödemesini Tamamla/i }));
+
+    expect(await screen.findByText('Biletleriniz Hazır!')).toBeInTheDocument();
+    expect(screen.getByText('pi_sandbox_test123')).toBeInTheDocument();
+    expect(screen.getByText('TCK-TEST-4242')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Doğrula/i })).toHaveAttribute(
+      'href',
+      '/tickets/verify/TCK-TEST-4242',
+    );
+    expect(createPaymentSpy).toHaveBeenCalledWith(
+      'res-1',
+      'StripeTest',
+      expect.any(String),
+      expect.objectContaining({
+        cardNumber: '4242 4242 4242 4242',
+        cvc: '424',
+      }),
+    );
   });
 });

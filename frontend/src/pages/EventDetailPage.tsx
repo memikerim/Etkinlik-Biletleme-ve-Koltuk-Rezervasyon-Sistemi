@@ -11,15 +11,11 @@ import { useAuthStore } from '../store/authStore';
 function StarRatingDisplay({
   rating,
   size = 'md',
-  light = false,
 }: {
   rating: number;
   size?: 'sm' | 'md';
-  light?: boolean;
 }) {
-  const iconClass = size === 'sm' ? 'h-4 w-4' : 'h-5 w-5';
-  const emptyColor = light ? 'text-white/35' : 'text-slate-300';
-  const fillColor = light ? 'fill-amber-300 text-amber-300' : 'fill-amber-400 text-amber-400';
+  const iconClass = size === 'sm' ? 'h-3.5 w-3.5' : 'h-4 w-4';
 
   return (
     <span
@@ -30,13 +26,13 @@ function StarRatingDisplay({
         const fillPercent = Math.max(0, Math.min(100, (rating - (star - 1)) * 100));
         return (
           <span key={star} className={`relative inline-block ${iconClass}`}>
-            <Star className={`${iconClass} ${emptyColor}`} />
+            <Star className={`${iconClass} text-[#DADCE0]`} />
             {fillPercent > 0 && (
               <span
                 className="absolute inset-0 overflow-hidden"
                 style={{ width: `${fillPercent}%` }}
               >
-                <Star className={`${iconClass} ${fillColor}`} />
+                <Star className={`${iconClass} fill-[#FBBC04] text-[#FBBC04]`} />
               </span>
             )}
           </span>
@@ -79,7 +75,7 @@ export default function EventDetailPage() {
     enabled: Boolean(accessToken),
   });
 
-    const { data: myTickets = [] } = useQuery({
+  const { data: myTickets = [] } = useQuery({
     queryKey: ['my-tickets'],
     queryFn: ticketsApi.myTickets,
     enabled: Boolean(accessToken),
@@ -117,7 +113,7 @@ export default function EventDetailPage() {
     );
   }
 
-    const activeRating = hoverRating ?? rating;
+  const activeRating = hoverRating ?? rating;
   const isEventCompleted =
     event.status === 'Completed' ||
     event.sessions.some((s) => new Date(s.endTime).getTime() <= Date.now());
@@ -127,96 +123,99 @@ export default function EventDetailPage() {
   const canSubmitReview = Boolean(accessToken) && isEventCompleted && hasEligibleTicket;
 
   return (
-    <div className="space-y-8">
-      <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
-        <div className="bg-gradient-to-r from-indigo-600 to-violet-600 p-8 text-white">
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div>
-              <span className="inline-block rounded-full bg-white/20 px-3 py-1 text-xs font-semibold">
-                {event.category} &bull; {translateStatus(event.status)}
+    <div className="space-y-5">
+      <div className="rounded-lg border border-[#DADCE0] bg-white p-5">
+        <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#E8EAED] pb-4">
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="rounded bg-[#E8F0FE] px-2.5 py-0.5 text-xs font-medium text-[#1A73E8]">
+                {event.category}
               </span>
-              <h1 className="mt-3 text-3xl font-extrabold">{event.title}</h1>
-              <div className="mt-3 flex flex-wrap items-center gap-4 text-sm text-indigo-100">
-                <span className="inline-flex items-center gap-1.5">
-                  <Clock className="h-4 w-4" />
-                  {event.durationMinutes} dakika
-                </span>
-                <span>{event.minimumAge > 0 ? `${event.minimumAge}+ Yaş Sınırı` : 'Tüm Yaşlar'}</span>
-                {reviewsData && reviewsData.totalReviews > 0 && (
-                  <span className="inline-flex items-center gap-2">
-                    <StarRatingDisplay rating={reviewsData.averageRating} size="sm" light />
-                    <span>
-                      {reviewsData.averageRating.toFixed(1)} ({reviewsData.totalReviews} yorum)
-                    </span>
-                  </span>
-                )}
-              </div>
+              <span className="rounded bg-[#F1F3F4] px-2.5 py-0.5 text-xs font-medium text-[#5F6368]">
+                {translateStatus(event.status)}
+              </span>
             </div>
-
-            {accessToken && (
-              <button
-                type="button"
-                onClick={() => toggleFavoriteMutation.mutate()}
-                disabled={toggleFavoriteMutation.isPending}
-                className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition ${
-                  isFavorited
-                    ? 'bg-rose-500 text-white hover:bg-rose-600'
-                    : 'bg-white/15 text-white hover:bg-white/25'
-                }`}
-              >
-                <Heart className={`h-4 w-4 ${isFavorited ? 'fill-current' : ''}`} />
-                {isFavorited ? 'Favorilerde' : 'Favoriye Ekle'}
-              </button>
-            )}
+            <h1 className="mt-2 text-2xl font-semibold text-[#202124]">{event.title}</h1>
+            <div className="mt-2 flex flex-wrap items-center gap-4 text-xs text-[#5F6368]">
+              <span className="inline-flex items-center gap-1">
+                <Clock className="h-3.5 w-3.5" />
+                {event.durationMinutes} dakika
+              </span>
+              <span>{event.minimumAge > 0 ? `${event.minimumAge}+ Yaş Sınırı` : 'Tüm Yaşlar'}</span>
+              {reviewsData && reviewsData.totalReviews > 0 && (
+                <span className="inline-flex items-center gap-1.5">
+                  <StarRatingDisplay rating={reviewsData.averageRating} size="sm" />
+                  <span>
+                    {reviewsData.averageRating.toFixed(1)} ({reviewsData.totalReviews} yorum)
+                  </span>
+                </span>
+              )}
+            </div>
           </div>
+
+          {accessToken && (
+            <button
+              type="button"
+              onClick={() => toggleFavoriteMutation.mutate()}
+              disabled={toggleFavoriteMutation.isPending}
+              className={`inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-medium transition ${
+                isFavorited
+                  ? 'border-[#FAD2CF] bg-[#FCE8E6] text-[#C5221F]'
+                  : 'border-[#DADCE0] bg-white text-[#202124] hover:bg-[#F8F9FA]'
+              }`}
+            >
+              <Heart className={`h-3.5 w-3.5 ${isFavorited ? 'fill-current' : ''}`} />
+              {isFavorited ? 'Favorilerde' : 'Favoriye Ekle'}
+            </button>
+          )}
         </div>
 
-        <div className="p-8">
-          <h2 className="text-lg font-bold text-slate-900">Etkinlik Hakkında</h2>
-          <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-slate-600">
+        <div className="pt-4">
+          <h2 className="text-sm font-semibold text-[#202124]">Etkinlik Hakkında</h2>
+          <p className="mt-1.5 whitespace-pre-line text-sm leading-relaxed text-[#5F6368]">
             {event.description}
           </p>
         </div>
       </div>
 
-      <section className="space-y-4">
-        <h2 className="text-xl font-bold text-slate-900">Oturumlar ve Koltuk Seçimi</h2>
+      <section className="space-y-3">
+        <h2 className="text-base font-semibold text-[#202124]">Oturumlar ve Koltuk Seçimi</h2>
         {event.sessions.length === 0 ? (
           <EmptyState
             title="Henüz oturum bulunmuyor"
             description="Bu etkinlik için yakında yeni oturumlar eklenecektir."
           />
         ) : (
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
             {event.sessions.map((session) => (
               <div
                 key={session.sessionId}
-                className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:flex-row sm:items-center"
+                className="flex flex-col justify-between gap-3 rounded-lg border border-[#DADCE0] bg-white p-4 sm:flex-row sm:items-center"
               >
                 <div className="space-y-1">
-                  <div className="flex items-center gap-2 text-sm font-semibold text-slate-900">
-                    <Calendar className="h-4 w-4 text-indigo-600" />
+                  <div className="flex items-center gap-1.5 text-sm font-semibold text-[#202124]">
+                    <Calendar className="h-4 w-4 text-[#1A73E8]" />
                     {new Date(session.startTime).toLocaleString('tr-TR', {
                       dateStyle: 'medium',
                       timeStyle: 'short',
                     })}
                   </div>
-                  <div className="flex items-center gap-2 text-xs text-slate-500">
+                  <div className="flex items-center gap-1.5 text-xs text-[#5F6368]">
                     <MapPin className="h-3.5 w-3.5" />
                     {session.venueName} — {session.hallName} ({session.city})
                   </div>
-                  <p className="text-sm font-bold text-indigo-600">
+                  <p className="text-sm font-semibold text-[#1A73E8]">
                     {session.basePrice.toLocaleString('tr-TR', {
                       style: 'currency',
                       currency: 'TRY',
                     })}{' '}
-                    başlangıç
+                    <span className="text-xs font-normal text-[#5F6368]">başlangıç</span>
                   </p>
                 </div>
 
                 <Link
                   to={`/sessions/${session.sessionId}/seats`}
-                  className="mt-4 inline-flex items-center justify-center rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 sm:mt-0"
+                  className="inline-flex items-center justify-center rounded-md bg-[#1A73E8] px-4 py-2 text-xs font-medium text-white hover:bg-[#1557B0]"
                 >
                   Koltuk Seç
                 </Link>
@@ -226,14 +225,14 @@ export default function EventDetailPage() {
         )}
       </section>
 
-      <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-xl font-bold text-slate-900">Değerlendirmeler</h2>
+      <section className="space-y-3 rounded-lg border border-[#DADCE0] bg-white p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-base font-semibold text-[#202124]">Değerlendirmeler</h2>
           {reviewsData && (
-            <div className="flex items-center gap-2 text-sm text-slate-600">
+            <div className="flex items-center gap-2 text-xs text-[#5F6368]">
               <StarRatingDisplay rating={reviewsData.averageRating} />
               <span>
-                <strong className="text-slate-900">{reviewsData.averageRating.toFixed(1)}</strong> / 5 (
+                <strong className="text-[#202124]">{reviewsData.averageRating.toFixed(1)}</strong> / 5 (
                 {reviewsData.totalReviews} yorum)
               </span>
             </div>
@@ -246,12 +245,12 @@ export default function EventDetailPage() {
               e.preventDefault();
               createReviewMutation.mutate();
             }}
-            className="space-y-3 rounded-xl bg-slate-50 p-4"
+            className="space-y-2.5 rounded-md border border-[#E8EAED] bg-[#F8F9FA] p-3.5"
           >
-            <div className="flex flex-wrap items-center gap-3">
-              <span className="text-sm font-medium text-slate-700">Puanınız:</span>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <span className="text-xs font-medium text-[#202124]">Puanınız:</span>
               <div
-                className="flex items-center gap-1"
+                className="flex items-center gap-0.5"
                 role="radiogroup"
                 aria-label="Yıldız puanı seçin"
                 onMouseLeave={() => setHoverRating(null)}
@@ -267,40 +266,40 @@ export default function EventDetailPage() {
                       aria-label={`${star} yıldız`}
                       onMouseEnter={() => setHoverRating(star)}
                       onClick={() => setRating(star)}
-                      className="rounded p-0.5 transition-transform hover:scale-110 focus:outline-none focus:ring-2 focus:ring-indigo-300"
+                      className="rounded p-0.5 focus:outline-none focus:ring-2 focus:ring-[#1A73E8]"
                     >
                       <Star
-                        className={`h-6 w-6 transition-colors ${
+                        className={`h-5 w-5 ${
                           isFilled
-                            ? 'fill-amber-400 text-amber-400'
-                            : 'text-slate-300 hover:text-amber-300'
+                            ? 'fill-[#FBBC04] text-[#FBBC04]'
+                            : 'text-[#DADCE0] hover:text-[#FBBC04]'
                         }`}
                       />
                     </button>
                   );
                 })}
               </div>
-              <span className="text-sm font-semibold text-slate-700">{activeRating} / 5</span>
+              <span className="text-xs font-medium text-[#5F6368]">{activeRating} / 5</span>
             </div>
             <textarea
               rows={2}
               value={comment}
               onChange={(e) => setComment(e.target.value)}
-              placeholder="Etkinlik deneyiminizi paylaşın (tamamlanan ve bilet alınan etkinliklerde geçerlidir)..."
-              className="w-full rounded-lg border border-slate-300 bg-white p-3 text-sm"
+              placeholder="Etkinlik deneyiminizi paylaşın..."
+              className="w-full rounded-md border border-[#DADCE0] bg-white p-2.5 text-sm text-[#202124] outline-none focus:border-[#1A73E8]"
               required
             />
-            {feedback && <p className="text-xs font-medium text-indigo-700">{feedback}</p>}
+            {feedback && <p className="text-xs font-medium text-[#1A73E8]">{feedback}</p>}
             <button
               type="submit"
               disabled={createReviewMutation.isPending}
-              className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
+              className="rounded-md bg-[#1A73E8] px-3.5 py-1.5 text-xs font-medium text-white hover:bg-[#1557B0] disabled:opacity-60"
             >
               Yorum Gönder
             </button>
           </form>
         ) : accessToken ? (
-          <p className="rounded-xl bg-slate-50 px-4 py-3 text-xs text-slate-600">
+          <p className="rounded-md bg-[#F8F9FA] px-3 py-2.5 text-xs text-[#5F6368]">
             {!isEventCompleted
               ? 'Değerlendirme yapabilmek için etkinliğin tamamlanmış olması gerekir.'
               : 'Yalnızca bu etkinlik için geçerli bileti bulunan kullanıcılar değerlendirme yapabilir.'}
@@ -308,22 +307,22 @@ export default function EventDetailPage() {
         ) : null}
 
         {reviewsData && reviewsData.reviews.length > 0 ? (
-          <div className="divide-y divide-slate-100">
+          <div className="divide-y divide-[#E8EAED]">
             {reviewsData.reviews.map((rev) => (
-              <div key={rev.id} className="py-4">
+              <div key={rev.id} className="py-3">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-semibold text-slate-900">{rev.userFullName}</span>
+                  <span className="text-sm font-medium text-[#202124]">{rev.userFullName}</span>
                   <div className="flex items-center gap-1.5">
                     <StarRatingDisplay rating={rev.rating} size="sm" />
-                    <span className="text-xs font-semibold text-slate-600">{rev.rating}/5</span>
+                    <span className="text-xs text-[#5F6368]">{rev.rating}/5</span>
                   </div>
                 </div>
-                <p className="mt-1 text-sm text-slate-600">{rev.comment}</p>
+                <p className="mt-1 text-sm text-[#5F6368]">{rev.comment}</p>
               </div>
             ))}
           </div>
         ) : (
-          <p className="text-sm text-slate-500">Bu etkinlik için henüz yorum yapılmamış.</p>
+          <p className="text-xs text-[#5F6368]">Bu etkinlik için henüz yorum yapılmamış.</p>
         )}
       </section>
     </div>

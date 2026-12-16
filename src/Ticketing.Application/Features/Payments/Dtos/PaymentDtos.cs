@@ -1,8 +1,12 @@
-﻿namespace Ticketing.Application.Features.Payments.Dtos;
+namespace Ticketing.Application.Features.Payments.Dtos;
 
 public record CreatePaymentRequest(
     Guid ReservationId,
-    string Provider = "Mock");
+    string Provider = "Mock",
+    string? CardHolderName = null,
+    string? CardNumber = null,
+    string? Expiry = null,
+    string? Cvc = null);
 
 public record FailPaymentRequest(string? Reason = null);
 

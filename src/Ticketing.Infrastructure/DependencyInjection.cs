@@ -55,8 +55,10 @@ public static class DependencyInjection
         });
         services.AddSingleton<IDistributedLockService, RedisDistributedLockService>();
 
+        services.Configure<StripeSettings>(configuration.GetSection(StripeSettings.SectionName));
         services.AddScoped<IPaymentService, MockPaymentProvider>();
         services.AddScoped<IPaymentService, FailedPaymentProvider>();
+        services.AddScoped<IPaymentService, StripeTestPaymentProvider>();
         services.AddScoped<IPaymentProviderFactory, PaymentProviderFactory>();
 
         services.AddScoped<IOutboxProcessor, OutboxProcessorJob>();

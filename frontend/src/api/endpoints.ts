@@ -6,6 +6,7 @@ import type {
   ChangePasswordRequest,
   CreateEventRequest,
   CreateEventSessionRequest,
+  CreatePaymentCardInput,
   EventDetailDto,
   EventOrganizerOptionDto,
   EventQueryParams,
@@ -116,11 +117,16 @@ export const reservationsApi = {
 };
 
 export const paymentsApi = {
-  create: (reservationId: string, provider: string, idempotencyKey: string) =>
+  create: (
+    reservationId: string,
+    provider: string,
+    idempotencyKey: string,
+    card?: CreatePaymentCardInput,
+  ) =>
     apiClient
       .post<PaymentDetailDto>(
         '/api/v1/payments',
-        { reservationId, provider },
+        { reservationId, provider, ...(card ?? {}) },
         { headers: { 'Idempotency-Key': idempotencyKey } },
       )
       .then((r) => r.data),

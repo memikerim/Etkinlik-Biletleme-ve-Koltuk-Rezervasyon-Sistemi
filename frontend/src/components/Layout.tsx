@@ -6,8 +6,8 @@ import {
   Calendar,
   ChevronDown,
   Heart,
-  LayoutDashboard,
   KeyRound,
+  LayoutDashboard,
   LogOut,
   Shield,
   Ticket,
@@ -54,55 +54,65 @@ export function Layout() {
   };
 
   const navLinkClass = ({ isActive }: { isActive: boolean }) =>
-    `relative px-1 py-1 text-sm font-medium transition-colors ${
+    `relative inline-flex h-14 items-center px-3 text-sm font-medium transition-colors ${
       isActive
-        ? 'text-indigo-600 after:absolute after:-bottom-1 after:left-1/2 after:h-1 after:w-1 after:-translate-x-1/2 after:rounded-full after:bg-indigo-600'
-        : 'text-slate-600 hover:text-slate-900'
+        ? 'text-[#1A73E8] after:absolute after:inset-x-2 after:bottom-0 after:h-[3px] after:rounded-t-full after:bg-[#1A73E8]'
+        : 'text-[#5F6368] hover:text-[#202124]'
     }`;
 
   const unreadCount = unreadQuery.data?.unreadCount ?? 0;
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#f8f7f4] text-slate-900">
-      <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/95 backdrop-blur">
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-          <Link to="/" className="flex items-center gap-2.5 text-lg font-extrabold tracking-tight text-indigo-600">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-xs">
-              <Ticket className="h-5 w-5" />
-            </span>
-            <span>Biletliyoz</span>
-          </Link>
+    <div className="flex min-h-screen flex-col bg-[#F8F9FA] text-[#202124]">
+      <header className="sticky top-0 z-40 border-b border-[#DADCE0] bg-white">
+        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
+          <div className="flex items-center gap-6">
+            <Link to="/" className="flex items-center gap-2 text-base font-semibold text-[#202124]">
+              <Ticket className="h-5 w-5 text-[#1A73E8]" />
+              <span>Biletliyoz</span>
+            </Link>
 
-          <nav className="hidden items-center gap-7 md:flex">
-            <NavLink to="/" end className={navLinkClass}>
-              Etkinlikler
-            </NavLink>
-            {isAuthenticated && (
-              <>
-                <NavLink to="/my-tickets" className={navLinkClass}>
-                  Biletlerim
-                </NavLink>
-                <NavLink to="/my-reservations" className={navLinkClass}>
-                  Rezervasyonlarım
-                </NavLink>
-                <NavLink to="/favorites" className={navLinkClass}>
-                  Favoriler
-                </NavLink>
-              </>
-            )}
-          </nav>
+            <nav className="hidden items-center gap-1 md:flex" aria-label="Ana menü">
+              <NavLink to="/" end className={navLinkClass}>
+                Etkinlikler
+              </NavLink>
+              {isAuthenticated && (
+                <>
+                  <NavLink to="/my-tickets" className={navLinkClass}>
+                    Biletlerim
+                  </NavLink>
+                  <NavLink to="/my-reservations" className={navLinkClass}>
+                    Rezervasyonlarım
+                  </NavLink>
+                  <NavLink to="/favorites" className={navLinkClass}>
+                    Favoriler
+                  </NavLink>
+                  {(role === 'Organizer' || role === 'Admin') && (
+                    <NavLink to="/organizer" className={navLinkClass}>
+                      Organizatör
+                    </NavLink>
+                  )}
+                  {role === 'Admin' && (
+                    <NavLink to="/admin" className={navLinkClass}>
+                      Admin
+                    </NavLink>
+                  )}
+                </>
+              )}
+            </nav>
+          </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2">
             {isAuthenticated ? (
               <>
                 <Link
                   to="/notifications"
                   aria-label="Bildirimler"
-                  className="relative flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 hover:text-indigo-600"
+                  className="relative flex h-9 w-9 items-center justify-center rounded-full text-[#5F6368] transition hover:bg-[#F1F3F4] hover:text-[#202124]"
                 >
                   <Bell className="h-4 w-4" />
                   {unreadCount > 0 && (
-                    <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white">
+                    <span className="absolute right-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#C5221F] px-1 text-[10px] font-medium text-white">
                       {unreadCount > 9 ? '9+' : unreadCount}
                     </span>
                   )}
@@ -112,33 +122,30 @@ export function Layout() {
                   <button
                     type="button"
                     onClick={() => setMenuOpen((prev) => !prev)}
-                    className="flex items-center gap-2.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-left transition hover:bg-slate-50"
+                    className="flex items-center gap-2 rounded-full border border-[#DADCE0] bg-white py-1 pl-1.5 pr-2.5 text-left transition hover:bg-[#F8F9FA]"
                   >
-                    <span className="flex h-7 w-7 items-center justify-center rounded-full bg-indigo-100 text-xs font-bold text-indigo-700">
+                    <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#E8F0FE] text-xs font-semibold text-[#1A73E8]">
                       {(email?.[0] ?? 'K').toUpperCase()}
                     </span>
-                    <div className="hidden sm:block">
-                      <p className="max-w-[150px] truncate text-xs font-semibold text-slate-800">
-                        {email}
-                      </p>
-                      <p className="text-[11px] font-medium text-slate-500">{translateRole(role)}</p>
-                    </div>
-                    <ChevronDown className="h-4 w-4 text-slate-400" />
+                    <span className="hidden max-w-[140px] truncate text-xs font-medium text-[#202124] sm:inline">
+                      {email}
+                    </span>
+                    <ChevronDown className="h-3.5 w-3.5 text-[#5F6368]" />
                   </button>
 
                   {menuOpen && (
-                    <div className="absolute right-0 mt-2 w-60 overflow-hidden rounded-2xl border border-slate-200 bg-white py-1.5 shadow-xl">
-                      <div className="border-b border-slate-100 px-4 py-2.5 sm:hidden">
-                        <p className="truncate text-xs font-semibold text-slate-800">{email}</p>
-                        <p className="text-[11px] text-slate-500">{translateRole(role)}</p>
+                    <div className="absolute right-0 mt-1.5 w-56 overflow-hidden rounded-lg border border-[#DADCE0] bg-white py-1 shadow-sm">
+                      <div className="border-b border-[#E8EAED] px-3.5 py-2">
+                        <p className="truncate text-xs font-medium text-[#202124]">{email}</p>
+                        <p className="text-[11px] text-[#5F6368]">{translateRole(role)}</p>
                       </div>
 
                       <Link
                         to="/profile"
                         onClick={() => setMenuOpen(false)}
-                        className="flex items-center gap-2.5 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-indigo-50 hover:text-indigo-700"
+                        className="flex items-center gap-2.5 px-3.5 py-2 text-sm text-[#202124] hover:bg-[#F8F9FA]"
                       >
-                        <KeyRound className="h-4 w-4 text-indigo-600" />
+                        <KeyRound className="h-4 w-4 text-[#5F6368]" />
                         Profilim & Şifre
                       </Link>
 
@@ -146,9 +153,9 @@ export function Layout() {
                         <Link
                           to="/organizer"
                           onClick={() => setMenuOpen(false)}
-                          className="flex items-center gap-2.5 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-indigo-50 hover:text-indigo-700"
+                          className="flex items-center gap-2.5 px-3.5 py-2 text-sm text-[#202124] hover:bg-[#F8F9FA]"
                         >
-                          <LayoutDashboard className="h-4 w-4 text-indigo-600" />
+                          <LayoutDashboard className="h-4 w-4 text-[#5F6368]" />
                           Organizatör Paneli
                         </Link>
                       )}
@@ -157,19 +164,19 @@ export function Layout() {
                         <Link
                           to="/admin"
                           onClick={() => setMenuOpen(false)}
-                          className="flex items-center gap-2.5 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-indigo-50 hover:text-indigo-700"
+                          className="flex items-center gap-2.5 px-3.5 py-2 text-sm text-[#202124] hover:bg-[#F8F9FA]"
                         >
-                          <Shield className="h-4 w-4 text-indigo-600" />
+                          <Shield className="h-4 w-4 text-[#5F6368]" />
                           Admin Paneli
                         </Link>
                       )}
 
-                      <div className="my-1 border-t border-slate-100 md:hidden" />
+                      <div className="my-1 border-t border-[#E8EAED] md:hidden" />
 
                       <Link
                         to="/my-tickets"
                         onClick={() => setMenuOpen(false)}
-                        className="flex items-center gap-2.5 px-4 py-2 text-sm text-slate-600 hover:bg-slate-50 md:hidden"
+                        className="flex items-center gap-2.5 px-3.5 py-2 text-sm text-[#5F6368] hover:bg-[#F8F9FA] md:hidden"
                       >
                         <Ticket className="h-4 w-4" />
                         Biletlerim
@@ -177,7 +184,7 @@ export function Layout() {
                       <Link
                         to="/my-reservations"
                         onClick={() => setMenuOpen(false)}
-                        className="flex items-center gap-2.5 px-4 py-2 text-sm text-slate-600 hover:bg-slate-50 md:hidden"
+                        className="flex items-center gap-2.5 px-3.5 py-2 text-sm text-[#5F6368] hover:bg-[#F8F9FA] md:hidden"
                       >
                         <Calendar className="h-4 w-4" />
                         Rezervasyonlarım
@@ -185,18 +192,18 @@ export function Layout() {
                       <Link
                         to="/favorites"
                         onClick={() => setMenuOpen(false)}
-                        className="flex items-center gap-2.5 px-4 py-2 text-sm text-slate-600 hover:bg-slate-50 md:hidden"
+                        className="flex items-center gap-2.5 px-3.5 py-2 text-sm text-[#5F6368] hover:bg-[#F8F9FA] md:hidden"
                       >
                         <Heart className="h-4 w-4" />
                         Favoriler
                       </Link>
 
-                      <div className="my-1 border-t border-slate-100" />
+                      <div className="my-1 border-t border-[#E8EAED]" />
 
                       <button
                         type="button"
                         onClick={handleLogout}
-                        className="flex w-full items-center gap-2.5 px-4 py-2.5 text-sm font-medium text-rose-600 hover:bg-rose-50"
+                        className="flex w-full items-center gap-2.5 px-3.5 py-2 text-sm font-medium text-[#C5221F] hover:bg-[#FCE8E6]"
                       >
                         <LogOut className="h-4 w-4" />
                         Çıkış Yap
@@ -209,14 +216,14 @@ export function Layout() {
               <div className="flex items-center gap-2">
                 <Link
                   to="/login"
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+                  className="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium text-[#1A73E8] transition hover:bg-[#E8F0FE]"
                 >
                   <User className="h-4 w-4" />
                   Giriş Yap
                 </Link>
                 <Link
                   to="/register"
-                  className="rounded-xl bg-indigo-600 px-3.5 py-2 text-sm font-semibold text-white shadow-xs transition hover:bg-indigo-700"
+                  className="rounded-md bg-[#1A73E8] px-3.5 py-1.5 text-sm font-medium text-white transition hover:bg-[#1557B0]"
                 >
                   Kayıt Ol
                 </Link>
@@ -226,12 +233,12 @@ export function Layout() {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6 lg:px-8">
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-5 sm:px-6">
         <Outlet />
       </main>
 
-      <footer className="border-t border-slate-200/80 bg-white py-5 text-center text-xs text-slate-500">
-        Biletliyoz © 2026 • Tüm hakları saklıdır.
+      <footer className="border-t border-[#DADCE0] bg-white py-3.5 text-center text-xs text-[#5F6368]">
+        Biletliyoz © 2026 • Etkinlik ve Koltuk Rezervasyon Sistemi
       </footer>
     </div>
   );

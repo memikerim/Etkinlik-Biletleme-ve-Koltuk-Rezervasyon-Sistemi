@@ -55,22 +55,20 @@ export default function ProfilePage() {
   const profile = meQuery.data;
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6 pb-12">
+    <div className="mx-auto max-w-3xl space-y-4 pb-8">
       <div>
-        <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">
-          Profilim & Güvenlik
-        </h1>
-        <p className="text-sm text-slate-500">
+        <h1 className="text-xl font-semibold text-[#202124]">Profilim & Güvenlik</h1>
+        <p className="text-xs text-[#5F6368]">
           Hesap bilgilerinizi görüntüleyin ve şifrenizi güncelleyin.
         </p>
       </div>
 
       {feedback && (
         <div
-          className={`flex items-center gap-2.5 rounded-2xl border px-4 py-3 text-sm font-medium ${
+          className={`flex items-center gap-2 rounded-lg border px-3.5 py-2.5 text-xs font-medium ${
             feedback.type === 'ok'
-              ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-              : 'border-rose-200 bg-rose-50 text-rose-800'
+              ? 'border-[#CEEAD6] bg-[#E6F4EA] text-[#137333]'
+              : 'border-[#FAD2CF] bg-[#FCE8E6] text-[#C5221F]'
           }`}
         >
           {feedback.type === 'ok' ? (
@@ -82,33 +80,33 @@ export default function ProfilePage() {
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-6 md:grid-cols-12">
-        <div className="space-y-4 rounded-3xl border border-slate-200/90 bg-white p-6 shadow-xs md:col-span-5">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-12">
+        <div className="space-y-3 rounded-lg border border-[#DADCE0] bg-white p-4 md:col-span-5">
           <div className="flex items-center gap-3">
-            <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-100 text-lg font-extrabold text-indigo-700">
+            <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#E8F0FE] text-base font-semibold text-[#1A73E8]">
               {(profile.firstName?.[0] ?? profile.email[0]).toUpperCase()}
             </span>
             <div>
-              <h2 className="text-base font-bold text-slate-900">
+              <h2 className="text-sm font-semibold text-[#202124]">
                 {profile.firstName} {profile.lastName}
               </h2>
-              <span className="inline-block rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-indigo-700">
+              <span className="inline-block rounded bg-[#E8F0FE] px-2 py-0.5 text-[11px] font-medium text-[#1A73E8]">
                 {translateRole(profile.role)}
               </span>
             </div>
           </div>
 
-          <div className="space-y-3 border-t border-slate-100 pt-4 text-sm">
-            <div className="flex items-center gap-2.5 text-slate-600">
-              <Mail className="h-4 w-4 text-slate-400" />
-              <span className="truncate">{profile.email}</span>
+          <div className="space-y-2 border-t border-[#E8EAED] pt-3 text-xs text-[#5F6368]">
+            <div className="flex items-center gap-2">
+              <Mail className="h-3.5 w-3.5" />
+              <span className="truncate text-[#202124]">{profile.email}</span>
             </div>
-            <div className="flex items-center gap-2.5 text-slate-600">
-              <Shield className="h-4 w-4 text-slate-400" />
+            <div className="flex items-center gap-2">
+              <Shield className="h-3.5 w-3.5" />
               <span>Yetki Rolü: {translateRole(profile.role)}</span>
             </div>
-            <div className="flex items-center gap-2.5 text-slate-600">
-              <User className="h-4 w-4 text-slate-400" />
+            <div className="flex items-center gap-2">
+              <User className="h-3.5 w-3.5" />
               <span>
                 Kayıt:{' '}
                 {new Date(profile.createdAt).toLocaleDateString('tr-TR', {
@@ -121,37 +119,37 @@ export default function ProfilePage() {
 
         <form
           onSubmit={handleSubmit}
-          className="space-y-4 rounded-3xl border border-slate-200/90 bg-white p-6 shadow-xs md:col-span-7"
+          className="space-y-3 rounded-lg border border-[#DADCE0] bg-white p-4 md:col-span-7"
         >
-          <div className="flex items-center gap-2">
-            <KeyRound className="h-5 w-5 text-indigo-600" />
-            <h2 className="text-lg font-bold text-slate-900">Şifre Değiştir</h2>
+          <div className="flex items-center gap-1.5">
+            <KeyRound className="h-4 w-4 text-[#1A73E8]" />
+            <h2 className="text-sm font-semibold text-[#202124]">Şifre Değiştir</h2>
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-600">Mevcut Şifre</label>
+            <label className="mb-1 block text-xs font-medium text-[#5F6368]">Mevcut Şifre</label>
             <input
               type="password"
               required
               value={currentPassword}
               onChange={(e) => setCurrentPassword(e.target.value)}
-              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm outline-none focus:border-indigo-400 focus:bg-white"
+              className="w-full rounded-md border border-[#DADCE0] bg-white px-3 py-2 text-sm text-[#202124] outline-none focus:border-[#1A73E8]"
             />
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-600">Yeni Şifre</label>
+            <label className="mb-1 block text-xs font-medium text-[#5F6368]">Yeni Şifre</label>
             <input
               type="password"
               required
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
-              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm outline-none focus:border-indigo-400 focus:bg-white"
+              className="w-full rounded-md border border-[#DADCE0] bg-white px-3 py-2 text-sm text-[#202124] outline-none focus:border-[#1A73E8]"
             />
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-600">
+            <label className="mb-1 block text-xs font-medium text-[#5F6368]">
               Yeni Şifre (Tekrar)
             </label>
             <input
@@ -159,14 +157,14 @@ export default function ProfilePage() {
               required
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
-              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm outline-none focus:border-indigo-400 focus:bg-white"
+              className="w-full rounded-md border border-[#DADCE0] bg-white px-3 py-2 text-sm text-[#202124] outline-none focus:border-[#1A73E8]"
             />
           </div>
 
           <button
             type="submit"
             disabled={changePasswordMutation.isPending}
-            className="w-full rounded-xl bg-indigo-600 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-indigo-700 disabled:opacity-50"
+            className="w-full rounded-md bg-[#1A73E8] py-2 text-xs font-medium text-white hover:bg-[#1557B0] disabled:opacity-50"
           >
             {changePasswordMutation.isPending ? 'Güncelleniyor...' : 'Şifreyi Güncelle'}
           </button>

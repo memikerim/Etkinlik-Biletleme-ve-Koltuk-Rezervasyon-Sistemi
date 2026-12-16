@@ -42,92 +42,95 @@ export default function RegisterPage() {
   };
 
   return (
-    <div className="mx-auto max-w-md py-8">
-      <div className="rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
-        <div className="mb-6 text-center">
-          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
-            <UserPlus className="h-6 w-6" />
+    <div className="mx-auto max-w-sm py-6">
+      <div className="rounded-lg border border-[#DADCE0] bg-white p-6">
+        <div className="mb-5 text-center">
+          <div className="mx-auto mb-2.5 flex h-10 w-10 items-center justify-center rounded-full bg-[#E8F0FE] text-[#1A73E8]">
+            <UserPlus className="h-5 w-5" />
           </div>
-          <h1 className="text-2xl font-bold text-slate-900">Hesap Oluştur</h1>
-          <p className="mt-1 text-sm text-slate-500">Hemen üye ol ve etkinliklere katıl.</p>
+          <h1 className="text-xl font-semibold text-[#202124]">Hesap Oluştur</h1>
+          <p className="mt-1 text-xs text-[#5F6368]">Hemen üye ol ve etkinliklere katıl</p>
         </div>
 
         {serverError && (
-          <div role="alert" className="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+          <div
+            role="alert"
+            className="mb-4 rounded-md border border-[#FAD2CF] bg-[#FCE8E6] px-3 py-2 text-xs text-[#C5221F]"
+          >
             {serverError}
           </div>
         )}
 
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <form onSubmit={handleSubmit(onSubmit)} className="space-y-3.5" noValidate>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
-              <label htmlFor="firstName" className="block text-sm font-medium text-slate-700">
+              <label htmlFor="firstName" className="block text-xs font-medium text-[#5F6368]">
                 Ad
               </label>
               <input
                 id="firstName"
                 {...register('firstName')}
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
+                className="mt-1 w-full rounded-md border border-[#DADCE0] px-3 py-2 text-sm text-[#202124] outline-none focus:border-[#1A73E8]"
               />
               {errors.firstName && (
-                <p className="mt-1 text-xs text-red-600">{errors.firstName.message}</p>
+                <p className="mt-1 text-xs text-[#C5221F]">{errors.firstName.message}</p>
               )}
             </div>
             <div>
-              <label htmlFor="lastName" className="block text-sm font-medium text-slate-700">
+              <label htmlFor="lastName" className="block text-xs font-medium text-[#5F6368]">
                 Soyad
               </label>
               <input
                 id="lastName"
                 {...register('lastName')}
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
+                className="mt-1 w-full rounded-md border border-[#DADCE0] px-3 py-2 text-sm text-[#202124] outline-none focus:border-[#1A73E8]"
               />
               {errors.lastName && (
-                <p className="mt-1 text-xs text-red-600">{errors.lastName.message}</p>
+                <p className="mt-1 text-xs text-[#C5221F]">{errors.lastName.message}</p>
               )}
             </div>
           </div>
 
           <div>
-            <label htmlFor="email" className="block text-sm font-medium text-slate-700">
+            <label htmlFor="email" className="block text-xs font-medium text-[#5F6368]">
               E-posta
             </label>
             <input
               id="email"
               type="email"
               {...register('email')}
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
+              className="mt-1 w-full rounded-md border border-[#DADCE0] px-3 py-2 text-sm text-[#202124] outline-none focus:border-[#1A73E8]"
             />
-            {errors.email && <p className="mt-1 text-xs text-red-600">{errors.email.message}</p>}
+            {errors.email && <p className="mt-1 text-xs text-[#C5221F]">{errors.email.message}</p>}
           </div>
 
           <div>
-            <label htmlFor="password" className="block text-sm font-medium text-slate-700">
+            <label htmlFor="password" className="block text-xs font-medium text-[#5F6368]">
               Şifre
             </label>
             <input
               id="password"
               type="password"
               {...register('password')}
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
+              className="mt-1 w-full rounded-md border border-[#DADCE0] px-3 py-2 text-sm text-[#202124] outline-none focus:border-[#1A73E8]"
             />
             {errors.password && (
-              <p className="mt-1 text-xs text-red-600">{errors.password.message}</p>
+              <p className="mt-1 text-xs text-[#C5221F]">{errors.password.message}</p>
             )}
           </div>
 
           <button
             type="submit"
             disabled={isSubmitting}
-            className="w-full rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:opacity-60"
+            className="w-full rounded-md bg-[#1A73E8] px-4 py-2 text-sm font-medium text-white transition hover:bg-[#1557B0] disabled:opacity-60"
           >
             {isSubmitting ? 'Kaydediliyor...' : 'Kayıt Ol'}
           </button>
         </form>
 
-        <p className="mt-6 text-center text-sm text-slate-600">
+        <p className="mt-5 text-center text-xs text-[#5F6368]">
           Zaten hesabın var mı?{' '}
-          <Link to="/login" className="font-semibold text-indigo-600 hover:underline">
+          <Link to="/login" className="font-medium text-[#1A73E8] hover:underline">
             Giriş Yap
           </Link>
         </p>

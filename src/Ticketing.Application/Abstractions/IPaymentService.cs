@@ -1,11 +1,18 @@
-﻿namespace Ticketing.Application.Abstractions;
+namespace Ticketing.Application.Abstractions;
+
+public sealed record PaymentCardDetails(
+    string? CardHolderName,
+    string? CardNumber,
+    string? Expiry,
+    string? Cvc);
 
 public sealed record PaymentProviderRequest(
     Guid ReservationId,
     Guid UserId,
     decimal Amount,
     string Currency,
-    string? IdempotencyKey);
+    string? IdempotencyKey,
+    PaymentCardDetails? Card = null);
 
 public sealed record PaymentProviderResult(
     bool IsSuccess,

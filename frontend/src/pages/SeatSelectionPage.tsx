@@ -3,12 +3,13 @@ import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'reac
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle,
+  Calendar,
   CheckCircle2,
   Clock,
   CreditCard,
   Lock,
-  Music,
   RefreshCw,
+  ShieldCheck,
   Ticket,
 } from 'lucide-react';
 import { eventsApi, paymentsApi, reservationsApi } from '../api/endpoints';
@@ -18,6 +19,7 @@ import { useAuthStore } from '../store/authStore';
 import { ErrorState, PageSkeleton } from '../components/States';
 import { translateSeatCategory } from '../utils/labels';
 import type {
+  CreatePaymentCardInput,
   PaymentDetailDto,
   ReservationResponse,
   SeatAvailabilityItemDto,
@@ -26,6 +28,17 @@ import type {
 } from '../types/api';
 
 const MAX_SEATS = 6;
+
+function formatCardNumberInput(raw: string): string {
+  const digits = raw.replace(/\D/g, '').slice(0, 16);
+  return digits.replace(/(\d{4})(?=\d)/g, '$1 ');
+}
+
+function formatExpiryInput(raw: string): string {
+  const digits = raw.replace(/\D/g, '').slice(0, 4);
+  if (digits.length <= 2) return digits;
+  return `${digits.slice(0, 2)}/${digits.slice(2)}`;
+}
 
 function formatCurrency(amount: number) {
   return new Intl.NumberFormat('tr-TR', {
@@ -59,23 +72,18 @@ function SeatIconButton({
   const label = `${seat.rowNumber}${seat.seatNumber}`;
 
   let fillClass =
-    'bg-emerald-100 border-emerald-400 text-emerald-900 hover:bg-emerald-200 hover:-translate-y-0.5';
-  let armrestClass = 'bg-emerald-400';
+    'border-[#CEEAD6] bg-[#E6F4EA] text-[#137333] hover:border-[#137333]';
 
   if (isSelected || isMyReserved) {
-    fillClass = 'bg-indigo-600 border-indigo-700 text-white shadow-md ring-2 ring-indigo-300';
-    armrestClass = 'bg-indigo-800';
+    fillClass = 'border-[#1A73E8] bg-[#1A73E8] text-white';
   } else if (seat.status === 'Sold' || seat.status === 'Inactive') {
-    fillClass = 'bg-slate-100 border-slate-300 text-slate-400 cursor-not-allowed';
-    armrestClass = 'bg-slate-300';
+    fillClass = 'border-[#DADCE0] bg-[#F1F3F4] text-[#9AA0A6] cursor-not-allowed';
   } else if (isLockedByOther) {
     fillClass =
-      'bg-orange-50 border-dashed border-orange-400 text-orange-700 cursor-not-allowed opacity-95';
-    armrestClass = 'bg-orange-400';
+      'border-dashed border-[#FDD663] bg-[#FEF7E0] text-[#B06000] cursor-not-allowed';
   } else if (isVip) {
     fillClass =
-      'bg-amber-100/90 border-amber-400 text-amber-950 hover:bg-amber-200 hover:-translate-y-0.5';
-    armrestClass = 'bg-amber-500';
+      'border-[#FEEFC3] bg-[#FEF7E0] text-[#B06000] hover:border-[#B06000]';
   }
 
   const tooltip = isLockedByOther
@@ -92,18 +100,17 @@ function SeatIconButton({
       aria-pressed={isSelected || isMyReserved}
       aria-label={`Sıra ${seat.rowNumber} Koltuk ${seat.seatNumber} (${translateSeatCategory(seat.category)})`}
       title={tooltip}
-      className={`group relative flex h-11 w-11 flex-col items-center justify-center rounded-t-xl rounded-b-md border-2 text-xs font-bold transition-all duration-150 ${fillClass}`}
+      className={`relative flex h-9 w-9 items-center justify-center rounded-md border text-xs font-medium transition ${fillClass}`}
     >
       {isLockedByOther && (
         <span
           aria-hidden="true"
-          className="absolute -right-1.5 -top-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-orange-500 text-white shadow-xs ring-2 ring-white"
+          className="absolute -right-1 -top-1 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-[#B06000] text-white"
         >
-          <Lock className="h-2.5 w-2.5" />
+          <Lock className="h-2 w-2" />
         </span>
       )}
       <span>{label}</span>
-      <span className={`absolute -bottom-1 left-1.5 right-1.5 h-1 rounded-full ${armrestClass}`} />
     </button>
   );
 }
@@ -122,6 +129,14 @@ export default function SeatSelectionPage() {
   const [completedPayment, setCompletedPayment] = useState<PaymentDetailDto | null>(null);
   const [alertMessage, setAlertMessage] = useState<string | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const defaultTestExpiry = useMemo(() => {
+    const futureYear = (new Date().getFullYear() + 3) % 100;
+    return `12/${String(futureYear).padStart(2, '0')}`;
+  }, []);
+  const [cardHolderName, setCardHolderName] = useState('');
+  const [cardNumber, setCardNumber] = useState('');
+  const [cardExpiry, setCardExpiry] = useState('');
+  const [cardCvc, setCardCvc] = useState('');
   const restoredPendingRef = useRef(false);
   const loadedResumeIdRef = useRef<string | null>(null);
   const warnedReservationIdRef = useRef<string | null>(null);
@@ -143,7 +158,6 @@ export default function SeatSelectionPage() {
     enabled: Boolean(sessionId),
   });
 
-  // Misafir olarak secilen koltuklari giris sonrasinda geri yukle
   useEffect(() => {
     if (!sessionId || !isAuthenticated || !availabilityQuery.data || restoredPendingRef.current) return;
     const storageKey = `pending-seats:${sessionId}`;
@@ -174,7 +188,6 @@ export default function SeatSelectionPage() {
     }
   }, [sessionId, isAuthenticated, availabilityQuery.data]);
 
-  // "Rezervasyonlarim" sayfasindan "Odemeye Devam Et" ile gelindiyse rezervasyonu yukle
   useEffect(() => {
     if (!resumeReservationId || !isAuthenticated || !sessionId || reservation || completedPayment) return;
     if (loadedResumeIdRef.current === resumeReservationId) return;
@@ -213,7 +226,6 @@ export default function SeatSelectionPage() {
     queryClient.invalidateQueries({ queryKey: ['seat-availability', sessionId] });
   }, [queryClient, sessionId]);
 
-  // Son 2 dakikaya girildiginde sunucudan yaklasan sure bildirimini aninda olustur
   useEffect(() => {
     if (!reservation) return;
     const remainingMs = new Date(reservation.expiresAt).getTime() - nowMs;
@@ -232,7 +244,6 @@ export default function SeatSelectionPage() {
       });
   }, [reservation, nowMs, queryClient]);
 
-  // Sure doldugunda koltugun serbest kaldigini ancak sunucu onayladiktan sonra goster
   useEffect(() => {
     if (!reservation) return;
     if (new Date(reservation.expiresAt).getTime() > nowMs) return;
@@ -297,12 +308,9 @@ export default function SeatSelectionPage() {
     [refetchAvailability],
   );
 
-  const handleSeatReleased = useCallback(
-    () => {
-      refetchAvailability();
-    },
-    [refetchAvailability],
-  );
+  const handleSeatReleased = useCallback(() => {
+    refetchAvailability();
+  }, [refetchAvailability]);
 
   const handleSeatSold = useCallback(
     (payload: SeatSoldPayload) => {
@@ -345,12 +353,45 @@ export default function SeatSelectionPage() {
     onError: (err) => setAlertMessage(extractProblemMessage(err)),
   });
 
-  const completePaymentMutation = useMutation({
-    mutationFn: async () => {
+  const fillTestCard = (preset: 'approved' | 'declined') => {
+    setAlertMessage(null);
+    setCardHolderName('Test Kullanıcı');
+    setCardExpiry(defaultTestExpiry);
+    if (preset === 'approved') {
+      setCardNumber('4242 4242 4242 4242');
+      setCardCvc('424');
+    } else {
+      setCardNumber('4000 0000 0000 0002');
+      setCardCvc('002');
+    }
+  };
+
+  const testPaymentMutation = useMutation({
+    mutationFn: async (card: CreatePaymentCardInput) => {
       if (!reservation) throw new Error('Aktif rezervasyon bulunamadı.');
       const payKey = `pay-${reservation.reservationId}-${Date.now()}`;
-      const payment = await paymentsApi.create(reservation.reservationId, 'Mock', payKey);
-      return paymentsApi.complete(payment.paymentId);
+      const payment = await paymentsApi.create(
+        reservation.reservationId,
+        'StripeTest',
+        payKey,
+        card,
+      );
+      try {
+        return await paymentsApi.complete(payment.paymentId);
+      } catch (completeErr) {
+        const latestRes = await reservationsApi
+          .getById(reservation.reservationId)
+          .catch(() => null);
+        if (!latestRes || latestRes.status !== 'Pending') {
+          setReservation(null);
+          clearResumeParam();
+          refetchAvailability();
+          queryClient.invalidateQueries({ queryKey: ['my-reservations'] });
+          queryClient.invalidateQueries({ queryKey: ['notifications'] });
+          queryClient.invalidateQueries({ queryKey: ['unread-notifications'] });
+        }
+        throw completeErr;
+      }
     },
     onSuccess: (payment) => {
       setCompletedPayment(payment);
@@ -360,27 +401,6 @@ export default function SeatSelectionPage() {
       refetchAvailability();
       queryClient.invalidateQueries({ queryKey: ['my-reservations'] });
       queryClient.invalidateQueries({ queryKey: ['my-tickets'] });
-      queryClient.invalidateQueries({ queryKey: ['notifications'] });
-      queryClient.invalidateQueries({ queryKey: ['unread-notifications'] });
-    },
-    onError: (err) => setAlertMessage(extractProblemMessage(err)),
-  });
-
-  const failPaymentMutation = useMutation({
-    mutationFn: async () => {
-      if (!reservation) throw new Error('Aktif rezervasyon bulunamadı.');
-      const payKey = `pay-fail-${reservation.reservationId}-${Date.now()}`;
-      const payment = await paymentsApi.create(reservation.reservationId, 'Mock', payKey);
-      return paymentsApi.fail(payment.paymentId, 'Simüle edilen kart reddi');
-    },
-    onSuccess: () => {
-      setReservation(null);
-      clearResumeParam();
-      setAlertMessage(
-        'Ödeme başarısız oldu. Rezervasyonunuz iptal edildi ve seçili koltuklar serbest bırakıldı. Yeniden koltuk seçerek tekrar deneyebilirsiniz.',
-      );
-      refetchAvailability();
-      queryClient.invalidateQueries({ queryKey: ['my-reservations'] });
       queryClient.invalidateQueries({ queryKey: ['notifications'] });
       queryClient.invalidateQueries({ queryKey: ['unread-notifications'] });
     },
@@ -463,28 +483,25 @@ export default function SeatSelectionPage() {
 
   const data = availabilityQuery.data;
   const countdown = reservation ? formatRemaining(reservation.expiresAt, nowMs) : null;
-  const remainingSeconds = reservation ? Math.max(0, Math.floor((new Date(reservation.expiresAt).getTime() - nowMs) / 1000)) : null;
+  const remainingSeconds = reservation
+    ? Math.max(0, Math.floor((new Date(reservation.expiresAt).getTime() - nowMs) / 1000))
+    : null;
   const isExpiringSoon = remainingSeconds !== null && remainingSeconds > 0 && remainingSeconds <= 120;
   const summaryTotal = reservation
     ? reservation.totalPrice
     : selectedSeats.reduce((acc, s) => acc + s.price, 0);
 
   return (
-    <div className="space-y-6 pb-12">
-      {/* Event Header Strip */}
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs">
-        <div className="flex items-center gap-4">
-          <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white shadow-sm">
-            <Music className="h-6 w-6" />
+    <div className="space-y-4 pb-8">
+      {/* Compact Header Strip */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#DADCE0] bg-white px-4 py-3">
+        <div className="flex items-center gap-3">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-[#E8F0FE] text-[#1A73E8]">
+            <Calendar className="h-5 w-5" />
           </div>
           <div>
-            <span className="inline-block rounded-full bg-indigo-50 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-indigo-700">
-              Canlı Seans
-            </span>
-            <h1 className="mt-0.5 text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
-              {data.eventTitle}
-            </h1>
-            <p className="text-sm text-slate-500">
+            <h1 className="text-lg font-semibold text-[#202124]">{data.eventTitle}</h1>
+            <p className="text-xs text-[#5F6368]">
               {data.hallName} •{' '}
               {new Date(data.startTime).toLocaleString('tr-TR', {
                 dateStyle: 'long',
@@ -494,24 +511,24 @@ export default function SeatSelectionPage() {
           </div>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2">
           <span
             data-testid="signalr-status"
-            className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold ${
+            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium ${
               hubStatus === 'connected'
-                ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                ? 'border-[#CEEAD6] bg-[#E6F4EA] text-[#137333]'
                 : hubStatus === 'connecting' || hubStatus === 'reconnecting'
-                  ? 'border-amber-200 bg-amber-50 text-amber-700'
-                  : 'border-slate-200 bg-slate-100 text-slate-600'
+                  ? 'border-[#FEEFC3] bg-[#FEF7E0] text-[#B06000]'
+                  : 'border-[#DADCE0] bg-[#F1F3F4] text-[#5F6368]'
             }`}
           >
             <span
-              className={`h-2 w-2 rounded-full ${
+              className={`h-1.5 w-1.5 rounded-full ${
                 hubStatus === 'connected'
-                  ? 'animate-pulse bg-emerald-500'
+                  ? 'bg-[#137333]'
                   : hubStatus === 'connecting' || hubStatus === 'reconnecting'
-                    ? 'bg-amber-500'
-                    : 'bg-slate-400'
+                    ? 'bg-[#B06000]'
+                    : 'bg-[#5F6368]'
               }`}
             />
             {hubStatus === 'connected'
@@ -526,7 +543,7 @@ export default function SeatSelectionPage() {
           <button
             type="button"
             onClick={() => availabilityQuery.refetch()}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            className="inline-flex items-center gap-1.5 rounded-md border border-[#DADCE0] bg-white px-2.5 py-1 text-xs font-medium text-[#202124] hover:bg-[#F8F9FA]"
           >
             <RefreshCw className="h-3.5 w-3.5" />
             Yenile
@@ -535,124 +552,113 @@ export default function SeatSelectionPage() {
       </div>
 
       {isExpiringSoon && (
-        <div className="flex items-center gap-3 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-900">
-          <Clock className="h-4 w-4 shrink-0 text-rose-600" />
+        <div className="flex items-center gap-2.5 rounded-lg border border-[#FAD2CF] bg-[#FCE8E6] px-3.5 py-2.5 text-xs font-medium text-[#C5221F]">
+          <Clock className="h-4 w-4 shrink-0" />
           <span>Rezervasyon sürenizin dolmasına 2 dakikadan az kaldı. Ödemeyi tamamlayın veya süreyi uzatın.</span>
         </div>
       )}
 
       {isSyncingExpiry && (
-        <div className="flex items-center gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-900">
-          <Clock className="h-4 w-4 shrink-0 text-amber-600" />
+        <div className="flex items-center gap-2.5 rounded-lg border border-[#FEEFC3] bg-[#FEF7E0] px-3.5 py-2.5 text-xs font-medium text-[#B06000]">
+          <Clock className="h-4 w-4 shrink-0" />
           <span>Rezervasyon süresi doldu. Koltuk kilidi sunucuda güncelleniyor...</span>
         </div>
       )}
 
       {alertMessage && (
-        <div className="flex items-center gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-900">
-          <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" />
+        <div className="flex items-center gap-2.5 rounded-lg border border-[#FEEFC3] bg-[#FEF7E0] px-3.5 py-2.5 text-xs font-medium text-[#B06000]">
+          <AlertTriangle className="h-4 w-4 shrink-0" />
           <span>{alertMessage}</span>
         </div>
       )}
 
       {completedPayment ? (
-        <div className="mx-auto max-w-2xl rounded-3xl border border-emerald-200 bg-white p-8 text-center shadow-sm">
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-100 text-emerald-600">
-            <CheckCircle2 className="h-8 w-8" />
+        <div className="mx-auto max-w-xl rounded-lg border border-[#DADCE0] bg-white p-6 text-center">
+          <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-[#E6F4EA] text-[#137333]">
+            <CheckCircle2 className="h-6 w-6" />
           </div>
-          <h2 className="mt-4 text-2xl font-bold text-slate-900">Biletleriniz Hazır!</h2>
-          <p className="mt-1 text-sm text-slate-600">
+          <h2 className="mt-3 text-xl font-semibold text-[#202124]">Biletleriniz Hazır!</h2>
+          <p className="mt-1 text-xs text-[#5F6368]">
             Ödemeniz başarıyla tamamlandı. QR biletleriniz hesabınıza tanımlandı.
           </p>
+          <p className="mt-2 inline-flex items-center gap-1.5 rounded bg-[#F1F3F4] px-2.5 py-1 font-mono text-xs text-[#5F6368]">
+            <span>{completedPayment.providerName}</span>
+            <span>•</span>
+            <span>{completedPayment.providerReference}</span>
+          </p>
 
-          <div className="mt-6 space-y-2 text-left">
+          <div className="mt-4 space-y-2 text-left">
             {completedPayment.tickets.map((t) => (
               <div
                 key={t.ticketId}
-                className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[#DADCE0] bg-[#F8F9FA] px-3.5 py-2.5 text-sm"
               >
-                <div className="flex items-center gap-2 font-semibold text-slate-800">
-                  <Ticket className="h-4 w-4 text-indigo-600" />
+                <div className="flex items-center gap-2 font-medium text-[#202124]">
+                  <Ticket className="h-4 w-4 text-[#1A73E8]" />
                   <span>
                     Sıra {t.rowNumber} - Koltuk {t.seatNumber}
                   </span>
                 </div>
-                <span className="font-mono text-xs font-semibold text-indigo-700">
-                  {t.ticketCode}
-                </span>
+                <div className="flex items-center gap-3">
+                  <span className="font-mono text-xs font-medium text-[#1A73E8]">
+                    {t.ticketCode}
+                  </span>
+                  <Link
+                    to={`/tickets/verify/${encodeURIComponent(t.ticketCode)}`}
+                    className="text-xs font-medium text-[#137333] hover:underline"
+                  >
+                    Doğrula
+                  </Link>
+                </div>
               </div>
             ))}
           </div>
 
-          <div className="mt-6 flex justify-center gap-3">
+          <div className="mt-5 flex justify-center gap-2.5">
             <Link
               to="/my-tickets"
-              className="rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700"
+              className="rounded-md bg-[#1A73E8] px-4 py-2 text-xs font-medium text-white hover:bg-[#1557B0]"
             >
               QR Biletlerimi Aç
             </Link>
             <Link
               to="/"
-              className="rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+              className="rounded-md border border-[#DADCE0] bg-white px-4 py-2 text-xs font-medium text-[#202124] hover:bg-[#F8F9FA]"
             >
               Etkinliklere Dön
             </Link>
           </div>
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
           {/* Left: Stage + Seat Map */}
-          <div className="rounded-3xl border border-slate-200/90 bg-white p-6 shadow-xs lg:col-span-8">
-            <div className="mb-6">
-              <h2 className="text-lg font-bold text-slate-900">Koltuk Seçimi</h2>
-              <p className="text-xs text-slate-500">
-                Lütfen oturmak istediğiniz koltuğu seçiniz • En fazla {MAX_SEATS} koltuk
-              </p>
+          <div className="rounded-lg border border-[#DADCE0] bg-white p-4 lg:col-span-8">
+            <div className="mb-4 flex items-baseline justify-between">
+              <h2 className="text-sm font-semibold text-[#202124]">Koltuk Planı</h2>
+              <span className="text-xs text-[#5F6368]">En fazla {MAX_SEATS} koltuk seçilebilir</span>
             </div>
 
-            {/* Curved Stage Arc */}
-            <div className="mx-auto mb-8 max-w-lg">
-              <div className="relative flex flex-col items-center">
-                <svg viewBox="0 0 400 54" className="w-full overflow-visible">
-                  <path
-                    d="M 20 8 Q 200 52 380 8"
-                    fill="none"
-                    stroke="#cbd5e1"
-                    strokeWidth="6"
-                    strokeLinecap="round"
-                  />
-                  <path
-                    d="M 35 16 Q 200 54 365 16"
-                    fill="none"
-                    stroke="#e2e8f0"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                  />
-                </svg>
-                <span className="-mt-9 text-xs font-bold tracking-[0.25em] text-slate-500">
-                  SAHNE
-                </span>
-              </div>
+            <div className="mx-auto mb-5 max-w-md rounded-md border border-[#DADCE0] bg-[#F8F9FA] py-1.5 text-center text-[11px] font-semibold tracking-[0.2em] text-[#5F6368]">
+              SAHNE
             </div>
 
-            {/* Seat Rows */}
             <div className="overflow-x-auto pb-2">
-              <div className="mx-auto flex min-w-max flex-col items-center gap-3.5">
+              <div className="mx-auto flex min-w-max flex-col items-center gap-2.5">
                 {rows.map((row) => (
-                  <div key={row.rowNumber} className="flex items-center gap-4">
-                    <div className="flex w-16 justify-end">
+                  <div key={row.rowNumber} className="flex items-center gap-3">
+                    <div className="flex w-14 justify-end">
                       {row.isVipRow ? (
-                        <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-bold text-amber-800">
-                          {row.rowNumber} (VIP)
+                        <span className="rounded bg-[#FEF7E0] px-2 py-0.5 text-[11px] font-medium text-[#B06000]">
+                          {row.rowNumber} VIP
                         </span>
                       ) : (
-                        <span className="pr-2 text-xs font-bold text-slate-500">
+                        <span className="pr-1.5 text-xs font-medium text-[#5F6368]">
                           {row.rowNumber}
                         </span>
                       )}
                     </div>
 
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-1.5">
                       {row.seats.map((seat) => {
                         const isSelected = selectedSeatIds.includes(seat.seatId);
                         const isMyReserved = reservedSeatIds.has(seat.seatId);
@@ -676,56 +682,54 @@ export default function SeatSelectionPage() {
                 ))}
               </div>
             </div>
-            {/* Legend */}
-            <div className="mt-8 flex flex-wrap items-center justify-center gap-5 rounded-2xl bg-slate-50 px-4 py-3 text-xs font-medium text-slate-600">
-              <span className="inline-flex items-center gap-2">
-                <span className="h-3.5 w-3.5 rounded border border-emerald-400 bg-emerald-100" />
+
+            <div className="mt-5 flex flex-wrap items-center justify-center gap-4 border-t border-[#E8EAED] pt-3 text-xs text-[#5F6368]">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-3 w-3 rounded-xs border border-[#CEEAD6] bg-[#E6F4EA]" />
                 Boş ({data.availableCount})
               </span>
-              <span className="inline-flex items-center gap-2">
-                <span className="h-3.5 w-3.5 rounded border border-amber-400 bg-amber-100" />
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-3 w-3 rounded-xs border border-[#FEEFC3] bg-[#FEF7E0]" />
                 VIP
               </span>
-              <span className="inline-flex items-center gap-2">
-                <span className="h-3.5 w-3.5 rounded border border-indigo-700 bg-indigo-600" />
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-3 w-3 rounded-xs bg-[#1A73E8]" />
                 Seçili ({reservation ? reservation.items.length : selectedSeatIds.length})
               </span>
-              <span className="inline-flex items-center gap-2">
-                <span className="relative inline-flex h-4 w-4 items-center justify-center rounded border border-dashed border-orange-400 bg-orange-50 text-orange-600">
-                  <Lock className="h-2.5 w-2.5" />
-                </span>
-                Rezerve / Kilitli ({data.lockedCount})
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-3 w-3 rounded-xs border border-dashed border-[#FDD663] bg-[#FEF7E0]" />
+                Kilitli ({data.lockedCount})
               </span>
-              <span className="inline-flex items-center gap-2">
-                <span className="h-3.5 w-3.5 rounded border border-slate-300 bg-slate-100" />
-                Dolu / Satıldı ({data.soldCount + data.inactiveCount})
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-3 w-3 rounded-xs border border-[#DADCE0] bg-[#F1F3F4]" />
+                Satıldı ({data.soldCount + data.inactiveCount})
               </span>
             </div>
           </div>
 
-          {/* Right: Ticket-Stub Reservation Summary */}
+          {/* Right: Compact Reservation & Payment Summary */}
           <div className="lg:col-span-4">
-            <div className="sticky top-24 overflow-hidden rounded-3xl border border-slate-200/90 bg-white p-6 shadow-xs">
+            <div className="sticky top-18 rounded-lg border border-[#DADCE0] bg-white p-4">
               <div className="flex items-center justify-between gap-2">
-                <h2 className="text-lg font-bold text-slate-900">Rezervasyon Özeti</h2>
+                <h2 className="text-sm font-semibold text-[#202124]">Rezervasyon Özeti</h2>
                 {countdown && (
                   <span
-                    className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold ${
+                    className={`inline-flex items-center gap-1 rounded px-2 py-0.5 text-xs font-medium ${
                       countdown.expired
-                        ? 'bg-rose-100 text-rose-700'
-                        : 'bg-slate-100 text-slate-700'
+                        ? 'bg-[#FCE8E6] text-[#C5221F]'
+                        : 'bg-[#E8F0FE] text-[#1A73E8]'
                     }`}
                   >
-                    <Clock className="h-3.5 w-3.5 text-indigo-600" />
-                    Kalan Süre: {countdown.text}
+                    <Clock className="h-3.5 w-3.5" />
+                    {countdown.text}
                   </span>
                 )}
               </div>
 
-              <div className="mt-4">
-                <p className="text-sm font-bold text-slate-900">{data.eventTitle}</p>
-                <p className="mt-0.5 text-xs font-medium text-slate-600">{data.hallName}</p>
-                <p className="text-xs text-slate-500">
+              <div className="mt-2.5 border-b border-[#E8EAED] pb-2.5">
+                <p className="text-xs font-semibold text-[#202124]">{data.eventTitle}</p>
+                <p className="text-xs text-[#5F6368]">
+                  {data.hallName} •{' '}
                   {new Date(data.startTime).toLocaleString('tr-TR', {
                     dateStyle: 'medium',
                     timeStyle: 'short',
@@ -733,61 +737,56 @@ export default function SeatSelectionPage() {
                 </p>
               </div>
 
-              <div className="mt-5 space-y-2.5">
+              <div className="mt-3 space-y-1.5">
                 {reservation ? (
                   reservation.items.map((item) => (
                     <div
                       key={item.seatId}
-                      className="flex items-center justify-between text-sm text-slate-700"
+                      className="flex items-center justify-between text-xs text-[#202124]"
                     >
                       <span>
                         Sıra {item.rowNumber} - Koltuk {item.seatNumber} ({translateSeatCategory(item.category)})
                       </span>
-                      <span className="font-semibold text-slate-900">
-                        {formatCurrency(item.price)}
-                      </span>
+                      <span className="font-medium">{formatCurrency(item.price)}</span>
                     </div>
                   ))
                 ) : selectedSeats.length > 0 ? (
                   selectedSeats.map((seat) => (
                     <div
                       key={seat.seatId}
-                      className="flex items-center justify-between text-sm text-slate-700"
+                      className="flex items-center justify-between text-xs text-[#202124]"
                     >
                       <span>
                         Sıra {seat.rowNumber} - Koltuk {seat.seatNumber} ({translateSeatCategory(seat.category)})
                       </span>
-                      <span className="font-semibold text-slate-900">
-                        {formatCurrency(seat.price)}
-                      </span>
+                      <span className="font-medium">{formatCurrency(seat.price)}</span>
                     </div>
                   ))
                 ) : (
-                  <p className="rounded-xl bg-slate-50 px-3.5 py-4 text-center text-xs text-slate-500">
-                    Devam etmek için soldaki haritadan en az bir koltuk seçin.
+                  <p className="rounded-md bg-[#F8F9FA] px-3 py-3 text-center text-xs text-[#5F6368]">
+                    Devam etmek için soldaki plandan koltuk seçin.
                   </p>
                 )}
               </div>
 
-              <div className="mt-5 space-y-2 border-t border-slate-100 pt-4 text-sm">
-                <div className="flex justify-between text-slate-500">
+              <div className="mt-3 space-y-1 border-t border-[#E8EAED] pt-3 text-xs">
+                <div className="flex justify-between text-[#5F6368]">
                   <span>Koltuk Bedeli</span>
-                  <span className="font-medium text-slate-800">{formatCurrency(summaryTotal)}</span>
+                  <span className="text-[#202124]">{formatCurrency(summaryTotal)}</span>
                 </div>
-                <div className="flex justify-between text-slate-500">
+                <div className="flex justify-between text-[#5F6368]">
                   <span>Hizmet Bedeli</span>
-                  <span className="font-medium text-slate-800">{formatCurrency(0)}</span>
+                  <span className="text-[#202124]">{formatCurrency(0)}</span>
                 </div>
-                <div className="flex items-baseline justify-between pt-2">
-                  <span className="text-base font-bold text-slate-900">Toplam Tutar</span>
-                  <span className="text-xl font-extrabold text-indigo-600">
+                <div className="flex items-baseline justify-between pt-1.5">
+                  <span className="text-sm font-semibold text-[#202124]">Toplam Tutar</span>
+                  <span className="text-base font-semibold text-[#1A73E8]">
                     {formatCurrency(summaryTotal)}
                   </span>
                 </div>
               </div>
 
-              {/* Ticket Perforation Divider */}
-              <div className="ticket-divider my-6" />
+              <div className="ticket-divider my-4" />
 
               {!reservation ? (
                 <button
@@ -806,7 +805,7 @@ export default function SeatSelectionPage() {
                     }
                     reserveMutation.mutate();
                   }}
-                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="flex w-full items-center justify-center gap-1.5 rounded-md bg-[#1A73E8] px-4 py-2 text-xs font-medium text-white transition hover:bg-[#1557B0] disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <Ticket className="h-4 w-4" />
                   {reserveMutation.isPending
@@ -817,22 +816,151 @@ export default function SeatSelectionPage() {
                 </button>
               ) : (
                 <div className="space-y-2.5">
-                  <button
-                    type="button"
-                    disabled={completePaymentMutation.isPending || countdown?.expired}
-                    onClick={() => completePaymentMutation.mutate()}
-                    className="flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 disabled:opacity-50"
+                  <div className="flex items-start gap-2 rounded-md border border-[#D2E3FC] bg-[#E8F0FE] px-3 py-2 text-xs text-[#202124]">
+                    <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#1A73E8]" />
+                    <div>
+                      <p className="font-medium text-[#1A73E8]">Test / Sandbox Ödeme Ortamı</p>
+                      <p className="text-[11px] text-[#5F6368]">
+                        Ücretsiz simülasyon modudur; gerçek kartlardan ücret çekilmez.
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <button
+                      type="button"
+                      disabled={testPaymentMutation.isPending || countdown?.expired}
+                      onClick={() => fillTestCard('approved')}
+                      className="rounded-md border border-[#CEEAD6] bg-[#E6F4EA] px-2 py-1.5 text-[11px] font-medium text-[#137333] hover:bg-[#CEEAD6]/60 disabled:opacity-50"
+                    >
+                      Başarılı Test Kartı (4242...)
+                    </button>
+                    <button
+                      type="button"
+                      disabled={testPaymentMutation.isPending || countdown?.expired}
+                      onClick={() => fillTestCard('declined')}
+                      className="rounded-md border border-[#FAD2CF] bg-[#FCE8E6] px-2 py-1.5 text-[11px] font-medium text-[#C5221F] hover:bg-[#FAD2CF]/60 disabled:opacity-50"
+                    >
+                      Reddedilen Test Kartı
+                    </button>
+                  </div>
+
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      setAlertMessage(null);
+                      testPaymentMutation.mutate({
+                        cardHolderName: cardHolderName.trim(),
+                        cardNumber: cardNumber.trim(),
+                        expiry: cardExpiry.trim(),
+                        cvc: cardCvc.trim(),
+                      });
+                    }}
+                    className="space-y-2"
                   >
-                    <CreditCard className="h-4 w-4" />
-                    {completePaymentMutation.isPending ? 'Ödeme İşleniyor...' : 'Ödemeyi Tamamla'}
-                  </button>
+                    <div>
+                      <label
+                        htmlFor="cardHolderName"
+                        className="block text-[11px] font-medium text-[#5F6368]"
+                      >
+                        Kart Üzerindeki İsim
+                      </label>
+                      <input
+                        id="cardHolderName"
+                        type="text"
+                        required
+                        autoComplete="off"
+                        value={cardHolderName}
+                        onChange={(e) => setCardHolderName(e.target.value)}
+                        placeholder="Ad Soyad"
+                        className="mt-1 w-full rounded-md border border-[#DADCE0] px-2.5 py-1.5 text-xs text-[#202124] outline-none focus:border-[#1A73E8]"
+                      />
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="cardNumber"
+                        className="block text-[11px] font-medium text-[#5F6368]"
+                      >
+                        Kart Numarası (16 Hane)
+                      </label>
+                      <input
+                        id="cardNumber"
+                        type="text"
+                        inputMode="numeric"
+                        required
+                        autoComplete="off"
+                        value={cardNumber}
+                        onChange={(e) => setCardNumber(formatCardNumberInput(e.target.value))}
+                        placeholder="4242 4242 4242 4242"
+                        maxLength={19}
+                        className="mt-1 w-full rounded-md border border-[#DADCE0] px-2.5 py-1.5 font-mono text-xs text-[#202124] outline-none focus:border-[#1A73E8]"
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <label
+                          htmlFor="cardExpiry"
+                          className="block text-[11px] font-medium text-[#5F6368]"
+                        >
+                          AA/YY
+                        </label>
+                        <input
+                          id="cardExpiry"
+                          type="text"
+                          inputMode="numeric"
+                          required
+                          autoComplete="off"
+                          value={cardExpiry}
+                          onChange={(e) => setCardExpiry(formatExpiryInput(e.target.value))}
+                          placeholder={defaultTestExpiry}
+                          maxLength={5}
+                          className="mt-1 w-full rounded-md border border-[#DADCE0] px-2.5 py-1.5 font-mono text-xs text-[#202124] outline-none focus:border-[#1A73E8]"
+                        />
+                      </div>
+                      <div>
+                        <label
+                          htmlFor="cardCvc"
+                          className="block text-[11px] font-medium text-[#5F6368]"
+                        >
+                          CVC
+                        </label>
+                        <input
+                          id="cardCvc"
+                          type="text"
+                          inputMode="numeric"
+                          required
+                          autoComplete="off"
+                          value={cardCvc}
+                          onChange={(e) =>
+                            setCardCvc(e.target.value.replace(/\D/g, '').slice(0, 4))
+                          }
+                          placeholder="424"
+                          maxLength={4}
+                          className="mt-1 w-full rounded-md border border-[#DADCE0] px-2.5 py-1.5 font-mono text-xs text-[#202124] outline-none focus:border-[#1A73E8]"
+                        />
+                      </div>
+                    </div>
+
+                    <button
+                      type="submit"
+                      disabled={testPaymentMutation.isPending || countdown?.expired}
+                      className="flex w-full items-center justify-center gap-1.5 rounded-md bg-[#1A73E8] px-4 py-2 text-xs font-medium text-white transition hover:bg-[#1557B0] disabled:opacity-50"
+                    >
+                      <CreditCard className="h-3.5 w-3.5" />
+                      {testPaymentMutation.isPending
+                        ? 'Test Ödemesi İşleniyor...'
+                        : 'Test Ödemesini Tamamla'}
+                    </button>
+                  </form>
 
                   <div className="grid grid-cols-2 gap-2">
                     <button
                       type="button"
                       disabled={extendMutation.isPending || countdown?.expired}
                       onClick={() => extendMutation.mutate()}
-                      className="rounded-xl bg-slate-100 px-3 py-2.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-200 disabled:opacity-50"
+                      className="rounded-md border border-[#DADCE0] bg-white px-2.5 py-1.5 text-xs font-medium text-[#202124] hover:bg-[#F8F9FA] disabled:opacity-50"
                     >
                       Süreyi Uzat (+5 dk)
                     </button>
@@ -840,20 +968,11 @@ export default function SeatSelectionPage() {
                       type="button"
                       disabled={cancelMutation.isPending}
                       onClick={() => cancelMutation.mutate()}
-                      className="rounded-xl bg-slate-100 px-3 py-2.5 text-xs font-semibold text-slate-700 transition hover:bg-rose-50 hover:text-rose-700 disabled:opacity-50"
+                      className="rounded-md border border-[#DADCE0] bg-white px-2.5 py-1.5 text-xs font-medium text-[#C5221F] hover:bg-[#FCE8E6] disabled:opacity-50"
                     >
                       İptal Et
                     </button>
                   </div>
-
-                  <button
-                    type="button"
-                    disabled={failPaymentMutation.isPending || countdown?.expired}
-                    onClick={() => failPaymentMutation.mutate()}
-                    className="w-full pt-1 text-center text-[11px] font-medium text-slate-400 underline-offset-2 hover:text-rose-600 hover:underline disabled:opacity-50"
-                  >
-                    Başarısız Ödeme Simüle Et (Test)
-                  </button>
                 </div>
               )}
             </div>

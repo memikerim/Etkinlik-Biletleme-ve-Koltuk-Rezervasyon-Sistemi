@@ -97,6 +97,7 @@ services:
       JwtSettings__Secret: ${JWT_SECRET:-SuperSecretKeyForTicketingSystemAtLeast32Chars!}
       EmailSettings__SmtpHost: mailpit
       EmailSettings__SmtpPort: 1025
+      Stripe__SecretKey: ${STRIPE_SECRET_KEY:-}
     ports:
       - "5291:8080"
     networks:

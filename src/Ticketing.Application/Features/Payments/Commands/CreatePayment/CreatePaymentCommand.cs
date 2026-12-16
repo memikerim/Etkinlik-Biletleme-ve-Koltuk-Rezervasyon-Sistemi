@@ -1,4 +1,4 @@
-﻿using FluentValidation;
+using FluentValidation;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Ticketing.Application.Abstractions;
@@ -13,7 +13,8 @@ public sealed record CreatePaymentCommand(
     Guid UserId,
     Guid ReservationId,
     string ProviderName = "Mock",
-    string? IdempotencyKey = null) : IRequest<Result<PaymentDetailDto>>;
+    string? IdempotencyKey = null,
+    PaymentCardDetails? Card = null) : IRequest<Result<PaymentDetailDto>>;
 
 public sealed class CreatePaymentCommandValidator : AbstractValidator<CreatePaymentCommand>
 {
@@ -95,7 +96,7 @@ public sealed class CreatePaymentCommandHandler
         var provider = _providerFactory.GetProvider(request.ProviderName);
 
         var providerResult = await provider.CreatePaymentAsync(
-            new PaymentProviderRequest(reservation.Id, request.UserId, totalAmount, "TRY", normalizedKey),
+            new PaymentProviderRequest(reservation.Id, request.UserId, totalAmount, "TRY", normalizedKey, request.Card),
             cancellationToken);
 
         if (!providerResult.IsSuccess)

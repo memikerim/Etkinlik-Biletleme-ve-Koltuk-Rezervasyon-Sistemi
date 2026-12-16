@@ -63,7 +63,6 @@ export default function OrganizerDashboardPage() {
   const [lastExportFile, setLastExportFile] = useState<string | null>(null);
   const [downloadingExport, setDownloadingExport] = useState(false);
 
-  // Yeni / Düzenle Etkinlik Formu
   const [editingEventId, setEditingEventId] = useState<string | null>(null);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -72,7 +71,6 @@ export default function OrganizerDashboardPage() {
   const [minimumAge, setMinimumAge] = useState(0);
   const [posterUrl, setPosterUrl] = useState('');
 
-  // Seans Ekleme
   const [selectedEventId, setSelectedEventId] = useState<string>('');
   const [selectedVenueId, setSelectedVenueId] = useState<string>('');
   const [hallId, setHallId] = useState<string>('');
@@ -306,37 +304,36 @@ export default function OrganizerDashboardPage() {
   const venues = venuesQuery.data ?? [];
   const halls = venueDetailQuery.data?.halls ?? [];
 
+  const inputClass =
+    'w-full rounded-md border border-[#DADCE0] bg-white px-3 py-2 text-sm text-[#202124] outline-none focus:border-[#1A73E8]';
+
   return (
-    <div className="space-y-8 pb-12">
-      <div className="flex flex-wrap items-center justify-between gap-4">
+    <div className="space-y-5 pb-8">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">
-            Organizatör Paneli
-          </h1>
-          <p className="text-sm text-slate-500">
+          <h1 className="text-xl font-semibold text-[#202124]">Organizatör Paneli</h1>
+          <p className="text-xs text-[#5F6368]">
             Etkinlik ve seanslarınızı yönetin, satış grafiklerini inceleyin ve rapor dışa aktarın.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            disabled={exportMutation.isPending}
-            onClick={() => exportMutation.mutate('csv')}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-2xs transition hover:bg-indigo-50 hover:text-indigo-700 disabled:opacity-50"
-          >
-            <Download className="h-3.5 w-3.5" />
-            CSV İndir
-          </button>
-        </div>
+        <button
+          type="button"
+          disabled={exportMutation.isPending}
+          onClick={() => exportMutation.mutate('csv')}
+          className="inline-flex items-center gap-1.5 rounded-md border border-[#DADCE0] bg-white px-3 py-1.5 text-xs font-medium text-[#202124] hover:bg-[#F8F9FA] disabled:opacity-50"
+        >
+          <Download className="h-3.5 w-3.5 text-[#1A73E8]" />
+          CSV İndir
+        </button>
       </div>
 
       {feedback && (
         <div
-          className={`flex items-center gap-2.5 rounded-2xl border px-4 py-3 text-sm font-medium ${
+          className={`flex items-center gap-2 rounded-lg border px-3.5 py-2.5 text-xs font-medium ${
             feedback.type === 'ok'
-              ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-              : 'border-rose-200 bg-rose-50 text-rose-800'
+              ? 'border-[#CEEAD6] bg-[#E6F4EA] text-[#137333]'
+              : 'border-[#FAD2CF] bg-[#FCE8E6] text-[#C5221F]'
           }`}
         >
           {feedback.type === 'ok' ? (
@@ -350,88 +347,78 @@ export default function OrganizerDashboardPage() {
               type="button"
               disabled={downloadingExport}
               onClick={() => void triggerCsvDownload(lastExportFile, 3)}
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-800 disabled:opacity-50"
+              className="inline-flex shrink-0 items-center gap-1 rounded-md bg-[#137333] px-2.5 py-1 text-xs font-medium text-white hover:opacity-90 disabled:opacity-50"
             >
-              <Download className="h-3.5 w-3.5" />
+              <Download className="h-3 w-3" />
               {downloadingExport ? 'İndiriliyor...' : 'CSV Dosyasını İndir'}
             </button>
           )}
         </div>
       )}
 
-      {/* KPI Kartları */}
       {dash && (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs">
-            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-              Toplam Etkinlik
-            </p>
-            <p className="mt-2 text-2xl font-extrabold text-slate-900">{dash.totalEvents}</p>
-            <p className="mt-1 text-xs text-emerald-600">{dash.publishedEvents} yayında</p>
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <div className="rounded-lg border border-[#DADCE0] bg-white px-4 py-3">
+            <p className="text-xs font-medium text-[#5F6368]">Toplam Etkinlik</p>
+            <p className="mt-1 text-xl font-semibold text-[#202124]">{dash.totalEvents}</p>
+            <p className="mt-0.5 text-[11px] text-[#137333]">{dash.publishedEvents} yayında</p>
           </div>
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs">
-            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-              Satılan Bilet
-            </p>
-            <p className="mt-2 text-2xl font-extrabold text-slate-900">{dash.totalTicketsSold}</p>
-            <p className="mt-1 text-xs text-slate-500">{dash.refundedTickets} iade</p>
+          <div className="rounded-lg border border-[#DADCE0] bg-white px-4 py-3">
+            <p className="text-xs font-medium text-[#5F6368]">Satılan Bilet</p>
+            <p className="mt-1 text-xl font-semibold text-[#202124]">{dash.totalTicketsSold}</p>
+            <p className="mt-0.5 text-[11px] text-[#5F6368]">{dash.refundedTickets} iade</p>
           </div>
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs">
-            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-              Toplam Gelir
-            </p>
-            <p className="mt-2 text-2xl font-extrabold text-indigo-600">
+          <div className="rounded-lg border border-[#DADCE0] bg-white px-4 py-3">
+            <p className="text-xs font-medium text-[#5F6368]">Toplam Gelir</p>
+            <p className="mt-1 text-xl font-semibold text-[#1A73E8]">
               {formatMoney(dash.totalRevenue)}
             </p>
-            <p className="mt-1 inline-flex items-center gap-1 text-xs text-slate-500">
-              <TrendingUp className="h-3.5 w-3.5" />
+            <p className="mt-0.5 inline-flex items-center gap-1 text-[11px] text-[#5F6368]">
+              <TrendingUp className="h-3 w-3" />
               Ort. doluluk %{dash.averageOccupancyRate.toFixed(1)}
             </p>
           </div>
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs">
-            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-              En Çok Satan
-            </p>
-            <p className="mt-2 truncate text-xl font-extrabold text-slate-900">
+          <div className="rounded-lg border border-[#DADCE0] bg-white px-4 py-3">
+            <p className="text-xs font-medium text-[#5F6368]">En Çok Satan</p>
+            <p className="mt-1 truncate text-lg font-semibold text-[#202124]">
               {dash.topSellingTicketType || '—'}
             </p>
-            <p className="mt-1 text-xs text-slate-500">Bilet kategorisi</p>
+            <p className="mt-0.5 text-[11px] text-[#5F6368]">Bilet kategorisi</p>
           </div>
         </div>
       )}
 
-      {/* Grafikler */}
       {dash && (dash.dailySales.length > 0 || dash.revenueByEvent.length > 0) && (
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-          <div className="rounded-3xl border border-slate-200/90 bg-white p-6 shadow-xs">
-            <h2 className="mb-4 text-base font-bold text-slate-900">Günlük Gelir Trendi</h2>
-            <div className="h-60 w-full">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <div className="rounded-lg border border-[#DADCE0] bg-white p-4">
+            <h2 className="mb-3 text-sm font-semibold text-[#202124]">Günlük Gelir Trendi</h2>
+            <div className="h-52 w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={dash.dailySales}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                  <XAxis dataKey="date" tick={{ fontSize: 11 }} />
-                  <YAxis tick={{ fontSize: 11 }} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="#E8EAED" />
+                  <XAxis dataKey="date" tick={{ fontSize: 11, fill: '#5F6368' }} />
+                  <YAxis tick={{ fontSize: 11, fill: '#5F6368' }} />
                   <Tooltip formatter={(val) => formatMoney(Number(val ?? 0))} />
-                  <Bar dataKey="revenue" name="Gelir" fill="#4f46e5" radius={[8, 8, 0, 0]} />
+                  <Bar dataKey="revenue" name="Gelir" fill="#1A73E8" radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
           </div>
 
-          <div className="rounded-3xl border border-slate-200/90 bg-white p-6 shadow-xs">
-            <h2 className="mb-4 text-base font-bold text-slate-900">Etkinlik Bazlı Gelir</h2>
-            <div className="h-60 w-full">
+          <div className="rounded-lg border border-[#DADCE0] bg-white p-4">
+            <h2 className="mb-3 text-sm font-semibold text-[#202124]">Etkinlik Bazlı Gelir</h2>
+            <div className="h-52 w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={dash.revenueByEvent}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                  <XAxis dataKey="eventTitle" tick={{ fontSize: 11 }} />
-                  <YAxis tick={{ fontSize: 11 }} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="#E8EAED" />
+                  <XAxis dataKey="eventTitle" tick={{ fontSize: 11, fill: '#5F6368' }} />
+                  <YAxis tick={{ fontSize: 11, fill: '#5F6368' }} />
                   <Tooltip formatter={(val) => formatMoney(Number(val ?? 0))} />
                   <Bar
                     dataKey="totalRevenue"
                     name="Toplam Gelir"
-                    fill="#10b981"
-                    radius={[8, 8, 0, 0]}
+                    fill="#137333"
+                    radius={[4, 4, 0, 0]}
                   />
                 </BarChart>
               </ResponsiveContainer>
@@ -440,16 +427,15 @@ export default function OrganizerDashboardPage() {
         </div>
       )}
 
-      {/* Üst Formlar: Yeni/Düzenle Etkinlik + Seans Ekle */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         <form
           onSubmit={handleSaveEvent}
-          className="space-y-4 rounded-3xl border border-slate-200/90 bg-white p-6 shadow-xs lg:col-span-6"
+          className="space-y-3 rounded-lg border border-[#DADCE0] bg-white p-4 lg:col-span-6"
         >
           <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <PlusCircle className="h-5 w-5 text-indigo-600" />
-              <h2 className="text-lg font-bold text-slate-900">
+            <div className="flex items-center gap-1.5">
+              <PlusCircle className="h-4 w-4 text-[#1A73E8]" />
+              <h2 className="text-sm font-semibold text-[#202124]">
                 {editingEventId ? 'Etkinliği Düzenle' : '1. Yeni Etkinlik Oluştur'}
               </h2>
             </div>
@@ -457,16 +443,16 @@ export default function OrganizerDashboardPage() {
               <button
                 type="button"
                 onClick={resetEventForm}
-                className="text-xs font-semibold text-slate-500 hover:text-slate-800"
+                className="text-xs font-medium text-[#5F6368] hover:text-[#202124]"
               >
                 Vazgeç
               </button>
             )}
           </div>
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
             <div className="sm:col-span-2">
-              <label className="mb-1 block text-xs font-semibold text-slate-600">
+              <label className="mb-1 block text-xs font-medium text-[#5F6368]">
                 Etkinlik Başlığı
               </label>
               <input
@@ -474,28 +460,28 @@ export default function OrganizerDashboardPage() {
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="Örn: Caz Gecesi 2026"
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm outline-none focus:border-indigo-400 focus:bg-white"
+                className={inputClass}
               />
             </div>
 
             <div className="sm:col-span-2">
-              <label className="mb-1 block text-xs font-semibold text-slate-600">Açıklama</label>
+              <label className="mb-1 block text-xs font-medium text-[#5F6368]">Açıklama</label>
               <textarea
                 required
                 rows={2}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 placeholder="Etkinlik hakkında kısa bilgi..."
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm outline-none focus:border-indigo-400 focus:bg-white"
+                className={inputClass}
               />
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-600">Kategori</label>
+              <label className="mb-1 block text-xs font-medium text-[#5F6368]">Kategori</label>
               <select
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm outline-none focus:border-indigo-400 focus:bg-white"
+                className={inputClass}
               >
                 <option value="Konser">Konser</option>
                 <option value="Tiyatro">Tiyatro</option>
@@ -507,7 +493,7 @@ export default function OrganizerDashboardPage() {
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-600">
+              <label className="mb-1 block text-xs font-medium text-[#5F6368]">
                 Süre (Dakika)
               </label>
               <input
@@ -516,30 +502,30 @@ export default function OrganizerDashboardPage() {
                 required
                 value={durationMinutes}
                 onChange={(e) => setDurationMinutes(Number(e.target.value))}
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm outline-none focus:border-indigo-400 focus:bg-white"
+                className={inputClass}
               />
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-600">Minimum Yaş</label>
+              <label className="mb-1 block text-xs font-medium text-[#5F6368]">Minimum Yaş</label>
               <input
                 type="number"
                 min={0}
                 value={minimumAge}
                 onChange={(e) => setMinimumAge(Number(e.target.value))}
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm outline-none focus:border-indigo-400 focus:bg-white"
+                className={inputClass}
               />
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-600">
+              <label className="mb-1 block text-xs font-medium text-[#5F6368]">
                 Afiş URL (Opsiyonel)
               </label>
               <input
                 value={posterUrl}
                 onChange={(e) => setPosterUrl(e.target.value)}
                 placeholder="https://..."
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm outline-none focus:border-indigo-400 focus:bg-white"
+                className={inputClass}
               />
             </div>
           </div>
@@ -547,7 +533,7 @@ export default function OrganizerDashboardPage() {
           <button
             type="submit"
             disabled={saveEventMutation.isPending}
-            className="w-full rounded-xl bg-indigo-600 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-indigo-700 disabled:opacity-50"
+            className="w-full rounded-md bg-[#1A73E8] py-2 text-xs font-medium text-white hover:bg-[#1557B0] disabled:opacity-50"
           >
             {saveEventMutation.isPending
               ? 'Kaydediliyor...'
@@ -557,24 +543,23 @@ export default function OrganizerDashboardPage() {
           </button>
         </form>
 
-        {/* Seçili Etkinliğe Seans Ekle */}
         <form
           onSubmit={handleCreateSession}
-          className="space-y-4 rounded-3xl border border-slate-200/90 bg-white p-6 shadow-xs lg:col-span-6"
+          className="space-y-3 rounded-lg border border-[#DADCE0] bg-white p-4 lg:col-span-6"
         >
-          <div className="flex items-center gap-2">
-            <CalendarPlus className="h-5 w-5 text-indigo-600" />
-            <h2 className="text-lg font-bold text-slate-900">2. Etkinliğe Seans Ekle</h2>
+          <div className="flex items-center gap-1.5">
+            <CalendarPlus className="h-4 w-4 text-[#1A73E8]" />
+            <h2 className="text-sm font-semibold text-[#202124]">2. Etkinliğe Seans Ekle</h2>
           </div>
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
             <div className="sm:col-span-2">
-              <label className="mb-1 block text-xs font-semibold text-slate-600">Etkinlik Seç</label>
+              <label className="mb-1 block text-xs font-medium text-[#5F6368]">Etkinlik Seç</label>
               <select
                 required
                 value={selectedEventId}
                 onChange={(e) => setSelectedEventId(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm outline-none focus:border-indigo-400 focus:bg-white"
+                className={inputClass}
               >
                 <option value="">-- Etkinlik seçiniz --</option>
                 {events.map((ev) => (
@@ -586,7 +571,7 @@ export default function OrganizerDashboardPage() {
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-600">Mekân</label>
+              <label className="mb-1 block text-xs font-medium text-[#5F6368]">Mekân</label>
               <select
                 required
                 value={selectedVenueId}
@@ -594,7 +579,7 @@ export default function OrganizerDashboardPage() {
                   setSelectedVenueId(e.target.value);
                   setHallId('');
                 }}
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm outline-none focus:border-indigo-400 focus:bg-white"
+                className={inputClass}
               >
                 <option value="">-- Mekân seçiniz --</option>
                 {venues.map((v) => (
@@ -606,13 +591,13 @@ export default function OrganizerDashboardPage() {
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-600">Salon</label>
+              <label className="mb-1 block text-xs font-medium text-[#5F6368]">Salon</label>
               <select
                 required
                 disabled={!selectedVenueId}
                 value={hallId}
                 onChange={(e) => setHallId(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm outline-none focus:border-indigo-400 focus:bg-white disabled:opacity-50"
+                className={`${inputClass} disabled:opacity-50`}
               >
                 <option value="">
                   {selectedVenueId
@@ -630,7 +615,7 @@ export default function OrganizerDashboardPage() {
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-600">
+              <label className="mb-1 block text-xs font-medium text-[#5F6368]">
                 Başlangıç Tarihi & Saati
               </label>
               <input
@@ -638,12 +623,12 @@ export default function OrganizerDashboardPage() {
                 required
                 value={startTime}
                 onChange={(e) => setStartTime(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm outline-none focus:border-indigo-400 focus:bg-white"
+                className={inputClass}
               />
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-600">
+              <label className="mb-1 block text-xs font-medium text-[#5F6368]">
                 Bitiş Tarihi & Saati
               </label>
               <input
@@ -651,12 +636,12 @@ export default function OrganizerDashboardPage() {
                 required
                 value={endTime}
                 onChange={(e) => setEndTime(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm outline-none focus:border-indigo-400 focus:bg-white"
+                className={inputClass}
               />
             </div>
 
             <div className="sm:col-span-2">
-              <label className="mb-1 block text-xs font-semibold text-slate-600">
+              <label className="mb-1 block text-xs font-medium text-[#5F6368]">
                 Taban Bilet Fiyatı (₺)
               </label>
               <input
@@ -666,7 +651,7 @@ export default function OrganizerDashboardPage() {
                 required
                 value={basePrice}
                 onChange={(e) => setBasePrice(Number(e.target.value))}
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm outline-none focus:border-indigo-400 focus:bg-white"
+                className={inputClass}
               />
             </div>
           </div>
@@ -674,30 +659,30 @@ export default function OrganizerDashboardPage() {
           <button
             type="submit"
             disabled={createSessionMutation.isPending || !selectedEventId || !hallId}
-            className="w-full rounded-xl bg-emerald-600 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-emerald-700 disabled:opacity-50"
+            className="w-full rounded-md bg-[#1A73E8] py-2 text-xs font-medium text-white hover:bg-[#1557B0] disabled:opacity-50"
           >
             {createSessionMutation.isPending ? 'Seans Ekleniyor...' : 'Seansı Kaydet'}
           </button>
 
           {selectedEventDetailQuery.data && selectedEventDetailQuery.data.sessions.length > 0 && (
-            <div className="rounded-2xl bg-slate-50 p-3.5">
-              <p className="mb-2 text-xs font-bold text-slate-600">
-                Seçili Etkinliğin Mevcut Seansları ({selectedEventDetailQuery.data.sessions.length})
+            <div className="rounded-md border border-[#E8EAED] bg-[#F8F9FA] p-2.5">
+              <p className="mb-1.5 text-xs font-medium text-[#5F6368]">
+                Mevcut Seanslar ({selectedEventDetailQuery.data.sessions.length})
               </p>
-              <div className="space-y-1.5">
+              <div className="space-y-1">
                 {selectedEventDetailQuery.data.sessions.map((s) => (
                   <div
                     key={s.sessionId}
-                    className="flex items-center justify-between rounded-xl bg-white px-3 py-2 text-xs shadow-2xs"
+                    className="flex items-center justify-between rounded border border-[#E8EAED] bg-white px-2.5 py-1.5 text-xs"
                   >
-                    <span className="font-medium text-slate-700">
+                    <span className="text-[#202124]">
                       {s.venueName} / {s.hallName} •{' '}
                       {new Date(s.startTime).toLocaleString('tr-TR', {
                         dateStyle: 'short',
                         timeStyle: 'short',
                       })}
                     </span>
-                    <span className="font-bold text-indigo-600">{formatMoney(s.basePrice)}</span>
+                    <span className="font-medium text-[#1A73E8]">{formatMoney(s.basePrice)}</span>
                   </div>
                 ))}
               </div>
@@ -706,62 +691,61 @@ export default function OrganizerDashboardPage() {
         </form>
       </div>
 
-      {/* Etkinlik Listesi */}
-      <div className="rounded-3xl border border-slate-200/90 bg-white p-6 shadow-xs">
-        <h2 className="mb-4 text-lg font-bold text-slate-900">Etkinliklerim ve Durum Yönetimi</h2>
+      <div className="rounded-lg border border-[#DADCE0] bg-white p-4">
+        <h2 className="mb-3 text-sm font-semibold text-[#202124]">Etkinliklerim ve Durum Yönetimi</h2>
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
+          <table className="w-full text-left text-xs">
             <thead>
-              <tr className="border-b border-slate-200 text-xs font-semibold uppercase text-slate-500">
-                <th className="py-3 pr-4">Etkinlik</th>
-                <th className="px-3 py-3">Kategori</th>
-                <th className="px-3 py-3">Seans</th>
-                <th className="px-3 py-3">Durum</th>
-                <th className="py-3 pl-3 text-right">İşlemler</th>
+              <tr className="border-b border-[#DADCE0] font-medium text-[#5F6368]">
+                <th className="py-2.5 pr-3">Etkinlik</th>
+                <th className="px-3 py-2.5">Kategori</th>
+                <th className="px-3 py-2.5">Seans</th>
+                <th className="px-3 py-2.5">Durum</th>
+                <th className="py-2.5 pl-3 text-right">İşlemler</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-[#E8EAED]">
               {events.map((ev) => (
-                <tr key={ev.id} className="hover:bg-slate-50/70">
-                  <td className="py-3.5 pr-4 font-semibold text-slate-900">
+                <tr key={ev.id} className="hover:bg-[#F8F9FA]">
+                  <td className="py-2.5 pr-3 font-medium text-[#202124]">
                     <div className="flex items-center gap-2">
-                      <Ticket className="h-4 w-4 text-indigo-500" />
+                      <Ticket className="h-3.5 w-3.5 text-[#1A73E8]" />
                       <span>{ev.title}</span>
                     </div>
                   </td>
-                  <td className="px-3 py-3.5 text-slate-600">{ev.category}</td>
-                  <td className="px-3 py-3.5 text-slate-600">
+                  <td className="px-3 py-2.5 text-[#5F6368]">{ev.category}</td>
+                  <td className="px-3 py-2.5 text-[#5F6368]">
                     <span className="inline-flex items-center gap-1">
-                      <Clock className="h-3.5 w-3.5 text-slate-400" />
+                      <Clock className="h-3 w-3" />
                       {ev.sessionCount}
                     </span>
                   </td>
-                  <td className="px-3 py-3.5">
+                  <td className="px-3 py-2.5">
                     <span
-                      className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                      className={`inline-flex rounded px-2 py-0.5 text-[11px] font-medium ${
                         ev.status === 'Published'
-                          ? 'bg-emerald-100 text-emerald-800'
+                          ? 'bg-[#E6F4EA] text-[#137333]'
                           : ev.status === 'Draft'
-                            ? 'bg-amber-100 text-amber-800'
-                            : 'bg-rose-100 text-rose-800'
+                            ? 'bg-[#FEF7E0] text-[#B06000]'
+                            : 'bg-[#FCE8E6] text-[#C5221F]'
                       }`}
                     >
                       {translateStatus(ev.status)}
                     </span>
                   </td>
-                  <td className="py-3.5 pl-3 text-right">
+                  <td className="py-2.5 pl-3 text-right">
                     <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
                       <button
                         type="button"
                         onClick={() => setSelectedEventId(ev.id)}
-                        className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                        className="rounded-md border border-[#DADCE0] bg-white px-2 py-1 text-xs font-medium text-[#202124] hover:bg-[#F8F9FA]"
                       >
                         Seans Ekle
                       </button>
                       <button
                         type="button"
                         onClick={() => startEditEvent(ev.id)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-indigo-50 hover:text-indigo-700"
+                        className="inline-flex items-center gap-1 rounded-md border border-[#DADCE0] bg-white px-2 py-1 text-xs font-medium text-[#202124] hover:bg-[#E8F0FE] hover:text-[#1A73E8]"
                       >
                         <Pencil className="h-3 w-3" />
                         Düzenle
@@ -771,7 +755,7 @@ export default function OrganizerDashboardPage() {
                           type="button"
                           disabled={publishMutation.isPending}
                           onClick={() => publishMutation.mutate(ev.id)}
-                          className="inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
+                          className="inline-flex items-center gap-1 rounded-md bg-[#1A73E8] px-2.5 py-1 text-xs font-medium text-white hover:bg-[#1557B0] disabled:opacity-50"
                         >
                           <Send className="h-3 w-3" />
                           Yayına Al
@@ -782,7 +766,7 @@ export default function OrganizerDashboardPage() {
                           type="button"
                           disabled={cancelMutation.isPending}
                           onClick={() => cancelMutation.mutate(ev.id)}
-                          className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100 disabled:opacity-50"
+                          className="rounded-md border border-[#FAD2CF] bg-[#FCE8E6] px-2 py-1 text-xs font-medium text-[#C5221F] hover:bg-[#FAD2CF]/60 disabled:opacity-50"
                         >
                           İptal
                         </button>
@@ -796,13 +780,13 @@ export default function OrganizerDashboardPage() {
                             deleteEventMutation.mutate(ev.id);
                           }
                         }}
-                        className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                        className="rounded-md p-1 text-[#5F6368] hover:bg-[#FCE8E6] hover:text-[#C5221F]"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
                       <Link
                         to={`/events/${ev.id}`}
-                        className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-200"
+                        className="inline-flex items-center gap-1 rounded-md border border-[#DADCE0] bg-white px-2 py-1 text-xs font-medium text-[#5F6368] hover:bg-[#F8F9FA]"
                       >
                         <ExternalLink className="h-3 w-3" />
                         Gör

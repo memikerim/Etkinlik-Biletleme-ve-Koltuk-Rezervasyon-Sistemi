@@ -32,10 +32,8 @@ export default function AdminDashboardPage() {
   const [activeTab, setActiveTab] = useState<AdminTab>('users');
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
-  // Kullanıcı arama
   const [userSearch, setUserSearch] = useState('');
 
-  // Mekân -> Salon -> Koltuk
   const [venueName, setVenueName] = useState('');
   const [venueCity, setVenueCity] = useState('');
   const [venueAddress, setVenueAddress] = useState('');
@@ -49,7 +47,6 @@ export default function AdminDashboardPage() {
   const [seatsPerRow, setSeatsPerRow] = useState(10);
   const [seatCategory, setSeatCategory] = useState<number>(1);
 
-  // Bilet Doğrulama & Outbox
   const [ticketCode, setTicketCode] = useState('');
   const [validatedTicket, setValidatedTicket] = useState<ValidateTicketResponse | null>(null);
   const [onlyUnprocessed, setOnlyUnprocessed] = useState(false);
@@ -261,62 +258,37 @@ export default function AdminDashboardPage() {
   const seats = hallSeatsQuery.data ?? [];
   const outboxMessages = outboxQuery.data ?? [];
 
+  const tabBtnClass = (tab: AdminTab) =>
+    `inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition ${
+      activeTab === tab
+        ? 'bg-[#E8F0FE] text-[#1A73E8]'
+        : 'text-[#5F6368] hover:bg-[#F1F3F4] hover:text-[#202124]'
+    }`;
+
   return (
-    <div className="space-y-6 pb-12">
-      <div className="flex flex-wrap items-center justify-between gap-4">
+    <div className="space-y-4 pb-8">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">Admin Paneli</h1>
-          <p className="text-sm text-slate-500">
+          <h1 className="text-xl font-semibold text-[#202124]">Admin Paneli</h1>
+          <p className="text-xs text-[#5F6368]">
             Kullanıcı rollerini, mekân/salon düzenlerini, kapı bilet doğrulamayı ve Outbox kuyruğunu yönetin.
           </p>
         </div>
 
-        <div className="inline-flex flex-wrap rounded-2xl border border-slate-200 bg-white p-1 shadow-2xs">
-          <button
-            type="button"
-            onClick={() => setActiveTab('users')}
-            className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition ${
-              activeTab === 'users'
-                ? 'bg-indigo-600 text-white shadow-xs'
-                : 'text-slate-600 hover:bg-slate-50'
-            }`}
-          >
+        <div className="inline-flex flex-wrap gap-1 rounded-lg border border-[#DADCE0] bg-white p-1">
+          <button type="button" onClick={() => setActiveTab('users')} className={tabBtnClass('users')}>
             <Users className="h-3.5 w-3.5" />
             Kullanıcılar
           </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('venues')}
-            className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition ${
-              activeTab === 'venues'
-                ? 'bg-indigo-600 text-white shadow-xs'
-                : 'text-slate-600 hover:bg-slate-50'
-            }`}
-          >
+          <button type="button" onClick={() => setActiveTab('venues')} className={tabBtnClass('venues')}>
             <Building2 className="h-3.5 w-3.5" />
             Mekân & Koltuk
           </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('operations')}
-            className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition ${
-              activeTab === 'operations'
-                ? 'bg-indigo-600 text-white shadow-xs'
-                : 'text-slate-600 hover:bg-slate-50'
-            }`}
-          >
+          <button type="button" onClick={() => setActiveTab('operations')} className={tabBtnClass('operations')}>
             <QrCode className="h-3.5 w-3.5" />
             Bilet & Outbox
           </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('overview')}
-            className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition ${
-              activeTab === 'overview'
-                ? 'bg-indigo-600 text-white shadow-xs'
-                : 'text-slate-600 hover:bg-slate-50'
-            }`}
-          >
+          <button type="button" onClick={() => setActiveTab('overview')} className={tabBtnClass('overview')}>
             <ShieldCheck className="h-3.5 w-3.5" />
             Özet
           </button>
@@ -325,10 +297,10 @@ export default function AdminDashboardPage() {
 
       {feedback && (
         <div
-          className={`flex items-center gap-2.5 rounded-2xl border px-4 py-3 text-sm font-medium ${
+          className={`flex items-center gap-2 rounded-lg border px-3.5 py-2.5 text-xs font-medium ${
             feedback.type === 'ok'
-              ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-              : 'border-rose-200 bg-rose-50 text-rose-800'
+              ? 'border-[#CEEAD6] bg-[#E6F4EA] text-[#137333]'
+              : 'border-[#FAD2CF] bg-[#FCE8E6] text-[#C5221F]'
           }`}
         >
           {feedback.type === 'ok' ? (
@@ -342,57 +314,57 @@ export default function AdminDashboardPage() {
 
       {/* TAB 1: KULLANICI & ROL YÖNETİMİ */}
       {activeTab === 'users' && (
-        <div className="rounded-3xl border border-slate-200/90 bg-white p-6 shadow-xs">
-          <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <div className="rounded-lg border border-[#DADCE0] bg-white p-4">
+          <div className="mb-3.5 flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="text-lg font-bold text-slate-900">Kullanıcı & Rol Yönetimi</h2>
-              <p className="text-xs text-slate-500">
+              <h2 className="text-sm font-semibold text-[#202124]">Kullanıcı & Rol Yönetimi</h2>
+              <p className="text-xs text-[#5F6368]">
                 Kayıtlı kullanıcıları tek tıkla Organizatör veya Admin yapabilirsiniz.
               </p>
             </div>
-            <div className="relative w-full sm:w-72">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <div className="relative w-full sm:w-64">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#5F6368]" />
               <input
                 value={userSearch}
                 onChange={(e) => setUserSearch(e.target.value)}
                 placeholder="Ad, soyad veya e-posta ara..."
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pl-9 pr-3 text-sm outline-none focus:border-indigo-400 focus:bg-white"
+                className="w-full rounded-md border border-[#DADCE0] bg-white py-1.5 pl-8 pr-3 text-xs text-[#202124] outline-none focus:border-[#1A73E8]"
               />
             </div>
           </div>
 
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
+            <table className="w-full text-left text-xs">
               <thead>
-                <tr className="border-b border-slate-200 text-xs font-semibold uppercase text-slate-500">
-                  <th className="py-3 pr-4">Kullanıcı</th>
-                  <th className="px-3 py-3">E-posta</th>
-                  <th className="px-3 py-3">Mevcut Rol</th>
-                  <th className="py-3 pl-3 text-right">Rol Değiştir</th>
+                <tr className="border-b border-[#DADCE0] font-medium text-[#5F6368]">
+                  <th className="py-2.5 pr-3">Kullanıcı</th>
+                  <th className="px-3 py-2.5">E-posta</th>
+                  <th className="px-3 py-2.5">Mevcut Rol</th>
+                  <th className="py-2.5 pl-3 text-right">Rol Değiştir</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-[#E8EAED]">
                 {users.map((u) => (
-                  <tr key={u.id} className="hover:bg-slate-50/70">
-                    <td className="py-3.5 pr-4 font-semibold text-slate-900">
+                  <tr key={u.id} className="hover:bg-[#F8F9FA]">
+                    <td className="py-2.5 pr-3 font-medium text-[#202124]">
                       {u.firstName} {u.lastName}
                     </td>
-                    <td className="px-3 py-3.5 text-slate-600">{u.email}</td>
-                    <td className="px-3 py-3.5">
+                    <td className="px-3 py-2.5 text-[#5F6368]">{u.email}</td>
+                    <td className="px-3 py-2.5">
                       <span
-                        className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                        className={`inline-flex rounded px-2 py-0.5 text-[11px] font-medium ${
                           u.role === 'Admin'
-                            ? 'bg-indigo-100 text-indigo-800'
+                            ? 'bg-[#E8F0FE] text-[#1A73E8]'
                             : u.role === 'Organizer'
-                              ? 'bg-emerald-100 text-emerald-800'
-                              : 'bg-slate-100 text-slate-700'
+                              ? 'bg-[#E6F4EA] text-[#137333]'
+                              : 'bg-[#F1F3F4] text-[#5F6368]'
                         }`}
                       >
                         {translateRole(u.role)}
                       </span>
                     </td>
-                    <td className="py-3.5 pl-3 text-right">
-                      <div className="inline-flex items-center gap-1.5">
+                    <td className="py-2.5 pl-3 text-right">
+                      <div className="inline-flex items-center gap-1">
                         {(['Customer', 'Organizer', 'Admin'] as UserRole[]).map((targetRole) => (
                           <button
                             key={targetRole}
@@ -401,14 +373,10 @@ export default function AdminDashboardPage() {
                             onClick={() =>
                               updateRoleMutation.mutate({ userId: u.id, role: targetRole })
                             }
-                            className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold transition ${
+                            className={`rounded-md border px-2 py-1 text-xs font-medium transition ${
                               u.role === targetRole
-                                ? 'cursor-default bg-slate-100 text-slate-400'
-                                : targetRole === 'Organizer'
-                                  ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-600 hover:text-white'
-                                  : targetRole === 'Admin'
-                                    ? 'bg-indigo-50 text-indigo-700 hover:bg-indigo-600 hover:text-white'
-                                    : 'bg-slate-50 text-slate-700 hover:bg-slate-200'
+                                ? 'cursor-default border-[#E8EAED] bg-[#F1F3F4] text-[#9AA0A6]'
+                                : 'border-[#DADCE0] bg-white text-[#202124] hover:border-[#1A73E8] hover:bg-[#E8F0FE] hover:text-[#1A73E8]'
                             }`}
                           >
                             {translateRole(targetRole)}
@@ -426,52 +394,52 @@ export default function AdminDashboardPage() {
 
       {/* TAB 2: MEKÂN, SALON & KOLTUK */}
       {activeTab === 'venues' && (
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          <div className="space-y-4 rounded-3xl border border-slate-200/90 bg-white p-5 shadow-xs lg:col-span-4">
-            <div className="flex items-center gap-2">
-              <Building2 className="h-5 w-5 text-indigo-600" />
-              <h2 className="text-base font-bold text-slate-900">1. Mekânlar</h2>
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+          <div className="space-y-3 rounded-lg border border-[#DADCE0] bg-white p-4 lg:col-span-4">
+            <div className="flex items-center gap-1.5">
+              <Building2 className="h-4 w-4 text-[#1A73E8]" />
+              <h2 className="text-sm font-semibold text-[#202124]">1. Mekânlar</h2>
             </div>
 
-            <form onSubmit={handleCreateVenue} className="space-y-2.5 rounded-2xl bg-slate-50 p-3.5">
+            <form onSubmit={handleCreateVenue} className="space-y-2 rounded-md border border-[#E8EAED] bg-[#F8F9FA] p-3">
               <input
                 required
                 value={venueName}
                 onChange={(e) => setVenueName(e.target.value)}
                 placeholder="Mekân adı (ör. Zorlu PSM)"
-                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs outline-none focus:border-indigo-400"
+                className="w-full rounded-md border border-[#DADCE0] bg-white px-2.5 py-1.5 text-xs outline-none focus:border-[#1A73E8]"
               />
               <input
                 required
                 value={venueCity}
                 onChange={(e) => setVenueCity(e.target.value)}
                 placeholder="Şehir (ör. İstanbul)"
-                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs outline-none focus:border-indigo-400"
+                className="w-full rounded-md border border-[#DADCE0] bg-white px-2.5 py-1.5 text-xs outline-none focus:border-[#1A73E8]"
               />
               <input
                 required
                 value={venueAddress}
                 onChange={(e) => setVenueAddress(e.target.value)}
                 placeholder="Açık adres"
-                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs outline-none focus:border-indigo-400"
+                className="w-full rounded-md border border-[#DADCE0] bg-white px-2.5 py-1.5 text-xs outline-none focus:border-[#1A73E8]"
               />
               <button
                 type="submit"
                 disabled={createVenueMutation.isPending}
-                className="w-full rounded-xl bg-indigo-600 py-2 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
+                className="w-full rounded-md bg-[#1A73E8] py-1.5 text-xs font-medium text-white hover:bg-[#1557B0] disabled:opacity-50"
               >
                 {createVenueMutation.isPending ? 'Ekleniyor...' : 'Yeni Mekân Ekle'}
               </button>
             </form>
 
-            <div className="space-y-2">
+            <div className="space-y-1.5">
               {venues.map((v) => (
                 <div
                   key={v.id}
-                  className={`flex items-center justify-between gap-2 rounded-2xl border p-3.5 transition ${
+                  className={`flex items-center justify-between gap-2 rounded-md border p-2.5 transition ${
                     selectedVenueId === v.id
-                      ? 'border-indigo-400 bg-indigo-50/70'
-                      : 'border-slate-200 bg-white hover:bg-slate-50'
+                      ? 'border-[#1A73E8] bg-[#E8F0FE]/60'
+                      : 'border-[#DADCE0] bg-white hover:bg-[#F8F9FA]'
                   }`}
                 >
                   <button
@@ -482,8 +450,8 @@ export default function AdminDashboardPage() {
                     }}
                     className="flex-1 text-left"
                   >
-                    <p className="text-sm font-bold text-slate-900">{v.name}</p>
-                    <p className="text-xs text-slate-500">
+                    <p className="text-xs font-semibold text-[#202124]">{v.name}</p>
+                    <p className="text-[11px] text-[#5F6368]">
                       {v.city} • {v.hallCount} salon
                     </p>
                   </button>
@@ -496,34 +464,34 @@ export default function AdminDashboardPage() {
                         deleteVenueMutation.mutate(v.id);
                       }
                     }}
-                    className="rounded-lg p-1.5 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600"
+                    className="rounded p-1 text-[#5F6368] hover:bg-[#FCE8E6] hover:text-[#C5221F]"
                   >
-                    <Trash2 className="h-4 w-4" />
+                    <Trash2 className="h-3.5 w-3.5" />
                   </button>
                 </div>
               ))}
             </div>
           </div>
 
-          <div className="space-y-4 rounded-3xl border border-slate-200/90 bg-white p-5 shadow-xs lg:col-span-4">
-            <div className="flex items-center gap-2">
-              <DoorOpen className="h-5 w-5 text-indigo-600" />
-              <h2 className="text-base font-bold text-slate-900">2. Salonlar</h2>
+          <div className="space-y-3 rounded-lg border border-[#DADCE0] bg-white p-4 lg:col-span-4">
+            <div className="flex items-center gap-1.5">
+              <DoorOpen className="h-4 w-4 text-[#1A73E8]" />
+              <h2 className="text-sm font-semibold text-[#202124]">2. Salonlar</h2>
             </div>
 
             {!selectedVenueId ? (
-              <p className="rounded-2xl bg-slate-50 p-4 text-xs text-slate-500">
+              <p className="rounded-md bg-[#F8F9FA] p-3 text-xs text-[#5F6368]">
                 Salon eklemek veya görmek için soldan bir mekân seçin.
               </p>
             ) : (
               <>
-                <form onSubmit={handleCreateHall} className="space-y-2.5 rounded-2xl bg-slate-50 p-3.5">
+                <form onSubmit={handleCreateHall} className="space-y-2 rounded-md border border-[#E8EAED] bg-[#F8F9FA] p-3">
                   <input
                     required
                     value={hallName}
                     onChange={(e) => setHallName(e.target.value)}
                     placeholder="Salon adı (ör. Ana Sahne)"
-                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs outline-none focus:border-indigo-400"
+                    className="w-full rounded-md border border-[#DADCE0] bg-white px-2.5 py-1.5 text-xs outline-none focus:border-[#1A73E8]"
                   />
                   <input
                     type="number"
@@ -532,28 +500,28 @@ export default function AdminDashboardPage() {
                     value={hallCapacity}
                     onChange={(e) => setHallCapacity(Number(e.target.value))}
                     placeholder="Kapasite"
-                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs outline-none focus:border-indigo-400"
+                    className="w-full rounded-md border border-[#DADCE0] bg-white px-2.5 py-1.5 text-xs outline-none focus:border-[#1A73E8]"
                   />
                   <button
                     type="submit"
                     disabled={createHallMutation.isPending}
-                    className="w-full rounded-xl bg-indigo-600 py-2 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
+                    className="w-full rounded-md bg-[#1A73E8] py-1.5 text-xs font-medium text-white hover:bg-[#1557B0] disabled:opacity-50"
                   >
                     {createHallMutation.isPending ? 'Ekleniyor...' : 'Seçili Mekâna Salon Ekle'}
                   </button>
                 </form>
 
-                <div className="space-y-2">
+                <div className="space-y-1.5">
                   {halls.length === 0 ? (
-                    <p className="text-xs text-slate-500">Bu mekânda henüz salon yok.</p>
+                    <p className="text-xs text-[#5F6368]">Bu mekânda henüz salon yok.</p>
                   ) : (
                     halls.map((h) => (
                       <div
                         key={h.id}
-                        className={`flex items-center justify-between gap-2 rounded-2xl border p-3.5 transition ${
+                        className={`flex items-center justify-between gap-2 rounded-md border p-2.5 transition ${
                           selectedHallId === h.id
-                            ? 'border-indigo-400 bg-indigo-50/70'
-                            : 'border-slate-200 bg-white hover:bg-slate-50'
+                            ? 'border-[#1A73E8] bg-[#E8F0FE]/60'
+                            : 'border-[#DADCE0] bg-white hover:bg-[#F8F9FA]'
                         }`}
                       >
                         <button
@@ -561,8 +529,8 @@ export default function AdminDashboardPage() {
                           onClick={() => setSelectedHallId(h.id)}
                           className="flex-1 text-left"
                         >
-                          <p className="text-sm font-bold text-slate-900">{h.name}</p>
-                          <p className="text-xs text-slate-500">
+                          <p className="text-xs font-semibold text-[#202124]">{h.name}</p>
+                          <p className="text-[11px] text-[#5F6368]">
                             Koltuk: {h.currentSeatCount} / {h.totalCapacity}
                           </p>
                         </button>
@@ -579,9 +547,9 @@ export default function AdminDashboardPage() {
                               deleteHallMutation.mutate(h.id);
                             }
                           }}
-                          className="rounded-lg p-1.5 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600"
+                          className="rounded p-1 text-[#5F6368] hover:bg-[#FCE8E6] hover:text-[#C5221F]"
                         >
-                          <Trash2 className="h-4 w-4" />
+                          <Trash2 className="h-3.5 w-3.5" />
                         </button>
                       </div>
                     ))
@@ -591,21 +559,21 @@ export default function AdminDashboardPage() {
             )}
           </div>
 
-          <div className="space-y-4 rounded-3xl border border-slate-200/90 bg-white p-5 shadow-xs lg:col-span-4">
-            <div className="flex items-center gap-2">
-              <Grid3X3 className="h-5 w-5 text-indigo-600" />
-              <h2 className="text-base font-bold text-slate-900">3. Koltuk Düzeni</h2>
+          <div className="space-y-3 rounded-lg border border-[#DADCE0] bg-white p-4 lg:col-span-4">
+            <div className="flex items-center gap-1.5">
+              <Grid3X3 className="h-4 w-4 text-[#1A73E8]" />
+              <h2 className="text-sm font-semibold text-[#202124]">3. Koltuk Düzeni</h2>
             </div>
 
             {!selectedHallId ? (
-              <p className="rounded-2xl bg-slate-50 p-4 text-xs text-slate-500">
+              <p className="rounded-md bg-[#F8F9FA] p-3 text-xs text-[#5F6368]">
                 Toplu koltuk üretmek veya düzenlemek için ortadan bir salon seçin.
               </p>
             ) : (
               <>
-                <form onSubmit={handleGenerateSeats} className="space-y-2.5 rounded-2xl bg-slate-50 p-3.5">
+                <form onSubmit={handleGenerateSeats} className="space-y-2 rounded-md border border-[#E8EAED] bg-[#F8F9FA] p-3">
                   <div>
-                    <label className="mb-1 block text-[11px] font-semibold text-slate-600">
+                    <label className="mb-1 block text-[11px] font-medium text-[#5F6368]">
                       Sıralar (virgülle ayırın)
                     </label>
                     <input
@@ -613,12 +581,12 @@ export default function AdminDashboardPage() {
                       value={seatRowsInput}
                       onChange={(e) => setSeatRowsInput(e.target.value)}
                       placeholder="A,B,C,D"
-                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs outline-none focus:border-indigo-400"
+                      className="w-full rounded-md border border-[#DADCE0] bg-white px-2.5 py-1.5 text-xs outline-none focus:border-[#1A73E8]"
                     />
                   </div>
                   <div className="grid grid-cols-2 gap-2">
                     <div>
-                      <label className="mb-1 block text-[11px] font-semibold text-slate-600">
+                      <label className="mb-1 block text-[11px] font-medium text-[#5F6368]">
                         Sıra Başı Koltuk
                       </label>
                       <input
@@ -628,17 +596,17 @@ export default function AdminDashboardPage() {
                         required
                         value={seatsPerRow}
                         onChange={(e) => setSeatsPerRow(Number(e.target.value))}
-                        className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs outline-none focus:border-indigo-400"
+                        className="w-full rounded-md border border-[#DADCE0] bg-white px-2.5 py-1.5 text-xs outline-none focus:border-[#1A73E8]"
                       />
                     </div>
                     <div>
-                      <label className="mb-1 block text-[11px] font-semibold text-slate-600">
+                      <label className="mb-1 block text-[11px] font-medium text-[#5F6368]">
                         Kategori
                       </label>
                       <select
                         value={seatCategory}
                         onChange={(e) => setSeatCategory(Number(e.target.value))}
-                        className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs outline-none focus:border-indigo-400"
+                        className="w-full rounded-md border border-[#DADCE0] bg-white px-2.5 py-1.5 text-xs outline-none focus:border-[#1A73E8]"
                       >
                         <option value={1}>Standart</option>
                         <option value={2}>VIP</option>
@@ -649,19 +617,19 @@ export default function AdminDashboardPage() {
                   <button
                     type="submit"
                     disabled={generateSeatsMutation.isPending}
-                    className="w-full rounded-xl bg-emerald-600 py-2 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+                    className="w-full rounded-md bg-[#1A73E8] py-1.5 text-xs font-medium text-white hover:bg-[#1557B0] disabled:opacity-50"
                   >
                     {generateSeatsMutation.isPending ? 'Üretiliyor...' : 'Toplu Koltuk Üret'}
                   </button>
                 </form>
 
                 <div>
-                  <p className="mb-2 text-xs font-semibold text-slate-600">
+                  <p className="mb-1.5 text-xs font-medium text-[#5F6368]">
                     Mevcut Koltuklar ({seats.length}) — Aktif/Pasif için tıklayın
                   </p>
-                  <div className="flex max-h-64 flex-wrap gap-1.5 overflow-y-auto rounded-2xl border border-slate-100 p-2.5">
+                  <div className="flex max-h-60 flex-wrap gap-1 overflow-y-auto rounded-md border border-[#E8EAED] p-2">
                     {seats.length === 0 ? (
-                      <p className="text-xs text-slate-400">Henüz koltuk üretilmemiş.</p>
+                      <p className="text-xs text-[#5F6368]">Henüz koltuk üretilmemiş.</p>
                     ) : (
                       seats.map((s) => (
                         <button
@@ -674,12 +642,12 @@ export default function AdminDashboardPage() {
                             })
                           }
                           title={`${s.rowNumber}${s.seatNumber} (${translateSeatCategory(s.category)}) - ${s.isActive ? 'Aktif' : 'Pasif'}`}
-                          className={`rounded-lg border px-2 py-1 text-[11px] font-bold transition ${
+                          className={`rounded border px-2 py-0.5 text-[11px] font-medium transition ${
                             s.isActive
                               ? s.category.toLowerCase().includes('vip')
-                                ? 'border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100'
-                                : 'border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
-                              : 'border-slate-200 bg-slate-100 text-slate-400 line-through hover:bg-slate-200'
+                                ? 'border-[#FEEFC3] bg-[#FEF7E0] text-[#B06000]'
+                                : 'border-[#CEEAD6] bg-[#E6F4EA] text-[#137333]'
+                              : 'border-[#DADCE0] bg-[#F1F3F4] text-[#9AA0A6] line-through'
                           }`}
                         >
                           {s.rowNumber}
@@ -697,52 +665,52 @@ export default function AdminDashboardPage() {
 
       {/* TAB 3: BİLET DOĞRULAMA (CHECK-IN) & OUTBOX KUYRUĞU */}
       {activeTab === 'operations' && (
-        <div className="space-y-6">
-          <div className="rounded-3xl border border-slate-200/90 bg-white p-6 shadow-xs">
-            <div className="mb-4 flex items-center gap-2">
-              <QrCode className="h-5 w-5 text-indigo-600" />
+        <div className="space-y-4">
+          <div className="rounded-lg border border-[#DADCE0] bg-white p-4">
+            <div className="mb-3 flex items-center gap-2">
+              <QrCode className="h-4 w-4 text-[#1A73E8]" />
               <div>
-                <h2 className="text-lg font-bold text-slate-900">Kapıda Bilet Doğrulama (Check-in)</h2>
-                <p className="text-xs text-slate-500">
+                <h2 className="text-sm font-semibold text-[#202124]">Kapıda Bilet Doğrulama (Check-in)</h2>
+                <p className="text-xs text-[#5F6368]">
                   Müşterinin bilet kodunu girerek giriş onayını ve koltuk bilgisini doğrulayın.
                 </p>
               </div>
             </div>
 
-            <form onSubmit={handleValidateTicket} className="flex flex-col gap-3 sm:flex-row">
+            <form onSubmit={handleValidateTicket} className="flex flex-col gap-2 sm:flex-row">
               <input
                 required
                 value={ticketCode}
                 onChange={(e) => setTicketCode(e.target.value)}
                 placeholder="Bilet kodu (ör. TKT-2026-...)"
-                className="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 font-mono text-sm outline-none focus:border-indigo-400 focus:bg-white"
+                className="flex-1 rounded-md border border-[#DADCE0] bg-white px-3 py-2 font-mono text-xs text-[#202124] outline-none focus:border-[#1A73E8]"
               />
               <button
                 type="submit"
                 disabled={validateTicketMutation.isPending}
-                className="rounded-xl bg-indigo-600 px-6 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-indigo-700 disabled:opacity-50"
+                className="rounded-md bg-[#1A73E8] px-4 py-2 text-xs font-medium text-white hover:bg-[#1557B0] disabled:opacity-50"
               >
                 {validateTicketMutation.isPending ? 'Doğrulanıyor...' : 'Bileti Doğrula'}
               </button>
             </form>
 
             {validatedTicket && (
-              <div className="mt-4 grid grid-cols-1 gap-3 rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 text-sm sm:grid-cols-4">
+              <div className="mt-3 grid grid-cols-1 gap-3 rounded-md border border-[#CEEAD6] bg-[#E6F4EA] p-3 text-xs sm:grid-cols-4">
                 <div>
-                  <p className="text-[11px] font-semibold uppercase text-emerald-700">Etkinlik</p>
-                  <p className="font-bold text-slate-900">{validatedTicket.eventTitle || '—'}</p>
+                  <p className="text-[11px] font-medium text-[#137333]">Etkinlik</p>
+                  <p className="font-semibold text-[#202124]">{validatedTicket.eventTitle || '—'}</p>
                 </div>
                 <div>
-                  <p className="text-[11px] font-semibold uppercase text-emerald-700">Koltuk</p>
-                  <p className="font-bold text-slate-900">{validatedTicket.seat || '—'}</p>
+                  <p className="text-[11px] font-medium text-[#137333]">Koltuk</p>
+                  <p className="font-semibold text-[#202124]">{validatedTicket.seat || '—'}</p>
                 </div>
                 <div>
-                  <p className="text-[11px] font-semibold uppercase text-emerald-700">Bilet Kodu</p>
-                  <p className="font-mono font-bold text-slate-900">{validatedTicket.ticketCode || '—'}</p>
+                  <p className="text-[11px] font-medium text-[#137333]">Bilet Kodu</p>
+                  <p className="font-mono font-semibold text-[#202124]">{validatedTicket.ticketCode || '—'}</p>
                 </div>
                 <div>
-                  <p className="text-[11px] font-semibold uppercase text-emerald-700">Durum</p>
-                  <span className="inline-block rounded-full bg-emerald-600 px-2.5 py-0.5 text-xs font-bold text-white">
+                  <p className="text-[11px] font-medium text-[#137333]">Durum</p>
+                  <span className="inline-block rounded bg-[#137333] px-2 py-0.5 text-[11px] font-medium text-white">
                     {validatedTicket.status ? translateStatus(validatedTicket.status) : 'Onaylandı'}
                   </span>
                 </div>
@@ -750,25 +718,25 @@ export default function AdminDashboardPage() {
             )}
           </div>
 
-          <div className="rounded-3xl border border-slate-200/90 bg-white p-6 shadow-xs">
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="rounded-lg border border-[#DADCE0] bg-white p-4">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2">
-                <Inbox className="h-5 w-5 text-indigo-600" />
+                <Inbox className="h-4 w-4 text-[#1A73E8]" />
                 <div>
-                  <h2 className="text-lg font-bold text-slate-900">Outbox Mesaj Kuyruğu</h2>
-                  <p className="text-xs text-slate-500">
+                  <h2 className="text-sm font-semibold text-[#202124]">Outbox Mesaj Kuyruğu</h2>
+                  <p className="text-xs text-[#5F6368]">
                     Arka plan e-posta ve domain olaylarını izleyin, gerekirse manuel işleyin.
                   </p>
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2.5">
-                <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700">
+              <div className="flex flex-wrap items-center gap-2">
+                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-[#DADCE0] bg-white px-2.5 py-1 text-xs font-medium text-[#202124]">
                   <input
                     type="checkbox"
                     checked={onlyUnprocessed}
                     onChange={(e) => setOnlyUnprocessed(e.target.checked)}
-                    className="rounded border-slate-300 text-indigo-600"
+                    className="rounded border-[#DADCE0] text-[#1A73E8]"
                   />
                   Sadece İşlenmeyenler
                 </label>
@@ -776,7 +744,7 @@ export default function AdminDashboardPage() {
                 <button
                   type="button"
                   onClick={() => outboxQuery.refetch()}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                  className="inline-flex items-center gap-1 rounded-md border border-[#DADCE0] bg-white px-2.5 py-1 text-xs font-medium text-[#202124] hover:bg-[#F8F9FA]"
                 >
                   <RefreshCw className="h-3.5 w-3.5" />
                   Yenile
@@ -786,9 +754,9 @@ export default function AdminDashboardPage() {
                   type="button"
                   disabled={processOutboxMutation.isPending}
                   onClick={() => processOutboxMutation.mutate()}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+                  className="inline-flex items-center gap-1 rounded-md bg-[#1A73E8] px-3 py-1 text-xs font-medium text-white hover:bg-[#1557B0] disabled:opacity-50"
                 >
-                  <Play className="h-3.5 w-3.5" />
+                  <Play className="h-3 w-3" />
                   {processOutboxMutation.isPending ? 'İşleniyor...' : 'Şimdi İşle'}
                 </button>
               </div>
@@ -797,48 +765,48 @@ export default function AdminDashboardPage() {
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead>
-                  <tr className="border-b border-slate-200 font-semibold uppercase text-slate-500">
-                    <th className="py-2.5 pr-3">Olay Tipi</th>
-                    <th className="px-3 py-2.5">Oluşturulma</th>
-                    <th className="px-3 py-2.5">Durum</th>
-                    <th className="px-3 py-2.5">Tekrar</th>
-                    <th className="py-2.5 pl-3">Hata / Korelasyon</th>
+                  <tr className="border-b border-[#DADCE0] font-medium text-[#5F6368]">
+                    <th className="py-2 pr-3">Olay Tipi</th>
+                    <th className="px-3 py-2">Oluşturulma</th>
+                    <th className="px-3 py-2">Durum</th>
+                    <th className="px-3 py-2">Tekrar</th>
+                    <th className="py-2 pl-3">Hata / Korelasyon</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-[#E8EAED]">
                   {outboxMessages.length === 0 ? (
                     <tr>
-                      <td colSpan={5} className="py-6 text-center text-slate-400">
+                      <td colSpan={5} className="py-5 text-center text-[#5F6368]">
                         Gösterilecek Outbox kaydı yok.
                       </td>
                     </tr>
                   ) : (
                     outboxMessages.map((msg) => (
-                      <tr key={msg.id} className="hover:bg-slate-50/70">
-                        <td className="py-3 pr-3 font-semibold text-slate-800">{msg.type || '—'}</td>
-                        <td className="px-3 py-3 text-slate-600">
+                      <tr key={msg.id} className="hover:bg-[#F8F9FA]">
+                        <td className="py-2.5 pr-3 font-medium text-[#202124]">{msg.type || '—'}</td>
+                        <td className="px-3 py-2.5 text-[#5F6368]">
                           {new Date(msg.createdAt).toLocaleString('tr-TR', {
                             dateStyle: 'short',
                             timeStyle: 'medium',
                           })}
                         </td>
-                        <td className="px-3 py-3">
+                        <td className="px-3 py-2.5">
                           {msg.processedAt ? (
-                            <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 font-semibold text-emerald-800">
+                            <span className="rounded bg-[#E6F4EA] px-2 py-0.5 text-[11px] font-medium text-[#137333]">
                               İşlendi
                             </span>
                           ) : msg.errorMessage ? (
-                            <span className="rounded-full bg-rose-100 px-2.5 py-0.5 font-semibold text-rose-800">
+                            <span className="rounded bg-[#FCE8E6] px-2 py-0.5 text-[11px] font-medium text-[#C5221F]">
                               Hatalı
                             </span>
                           ) : (
-                            <span className="rounded-full bg-amber-100 px-2.5 py-0.5 font-semibold text-amber-800">
+                            <span className="rounded bg-[#FEF7E0] px-2 py-0.5 text-[11px] font-medium text-[#B06000]">
                               Bekliyor
                             </span>
                           )}
                         </td>
-                        <td className="px-3 py-3 font-medium text-slate-700">{msg.retryCount}</td>
-                        <td className="max-w-xs truncate py-3 pl-3 font-mono text-[11px] text-slate-500">
+                        <td className="px-3 py-2.5 text-[#202124]">{msg.retryCount}</td>
+                        <td className="max-w-xs truncate py-2.5 pl-3 font-mono text-[11px] text-[#5F6368]">
                           {msg.errorMessage || msg.correlationId || '—'}
                         </td>
                       </tr>
@@ -853,55 +821,55 @@ export default function AdminDashboardPage() {
 
       {/* TAB 4: PLATFORM ÖZETİ */}
       {activeTab === 'overview' && dash && (
-        <div className="space-y-6">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs">
-              <p className="text-xs font-semibold uppercase text-slate-500">Toplam Kullanıcı</p>
-              <p className="mt-2 text-2xl font-extrabold text-slate-900">{dash.totalUsers}</p>
-              <p className="mt-1 text-xs text-indigo-600">{dash.totalOrganizers} organizatör</p>
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <div className="rounded-lg border border-[#DADCE0] bg-white px-4 py-3">
+              <p className="text-xs font-medium text-[#5F6368]">Toplam Kullanıcı</p>
+              <p className="mt-1 text-xl font-semibold text-[#202124]">{dash.totalUsers}</p>
+              <p className="mt-0.5 text-[11px] text-[#1A73E8]">{dash.totalOrganizers} organizatör</p>
             </div>
-            <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs">
-              <p className="text-xs font-semibold uppercase text-slate-500">Etkinlik / Aktif Seans</p>
-              <p className="mt-2 text-2xl font-extrabold text-slate-900">
+            <div className="rounded-lg border border-[#DADCE0] bg-white px-4 py-3">
+              <p className="text-xs font-medium text-[#5F6368]">Etkinlik / Aktif Seans</p>
+              <p className="mt-1 text-xl font-semibold text-[#202124]">
                 {dash.totalEvents} / {dash.activePublishedSessions}
               </p>
-              <p className="mt-1 text-xs text-slate-500">{dash.cancelledEvents} iptal</p>
+              <p className="mt-0.5 text-[11px] text-[#5F6368]">{dash.cancelledEvents} iptal</p>
             </div>
-            <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs">
-              <p className="text-xs font-semibold uppercase text-slate-500">Toplam İşlem Hacmi</p>
-              <p className="mt-2 text-2xl font-extrabold text-indigo-600">
+            <div className="rounded-lg border border-[#DADCE0] bg-white px-4 py-3">
+              <p className="text-xs font-medium text-[#5F6368]">Toplam İşlem Hacmi</p>
+              <p className="mt-1 text-xl font-semibold text-[#1A73E8]">
                 {formatMoney(dash.totalTransactionVolume)}
               </p>
-              <p className="mt-1 text-xs text-slate-500">
+              <p className="mt-0.5 text-[11px] text-[#5F6368]">
                 Başarısız ödeme %{dash.failedPaymentRate.toFixed(1)}
               </p>
             </div>
-            <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs">
-              <p className="text-xs font-semibold uppercase text-slate-500">Outbox Hata Sayısı</p>
-              <p className="mt-2 text-2xl font-extrabold text-slate-900">{dash.failedOutboxCount}</p>
-              <p className="mt-1 text-xs text-slate-500">Arka plan mesaj kuyruğu</p>
+            <div className="rounded-lg border border-[#DADCE0] bg-white px-4 py-3">
+              <p className="text-xs font-medium text-[#5F6368]">Outbox Hata Sayısı</p>
+              <p className="mt-1 text-xl font-semibold text-[#202124]">{dash.failedOutboxCount}</p>
+              <p className="mt-0.5 text-[11px] text-[#5F6368]">Arka plan mesaj kuyruğu</p>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-            <div className="rounded-3xl border border-slate-200/90 bg-white p-6 shadow-xs">
-              <h3 className="mb-3 text-sm font-bold text-slate-900">Öne Çıkan Şehirler</h3>
-              <div className="space-y-2">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <div className="rounded-lg border border-[#DADCE0] bg-white p-4">
+              <h3 className="mb-2.5 text-sm font-semibold text-[#202124]">Öne Çıkan Şehirler</h3>
+              <div className="divide-y divide-[#E8EAED]">
                 {dash.topCities.map((c) => (
-                  <div key={c.name} className="flex items-center justify-between text-sm">
-                    <span className="text-slate-600">{c.name}</span>
-                    <span className="font-bold text-slate-900">{c.count}</span>
+                  <div key={c.name} className="flex items-center justify-between py-1.5 text-xs">
+                    <span className="text-[#5F6368]">{c.name}</span>
+                    <span className="font-semibold text-[#202124]">{c.count}</span>
                   </div>
                 ))}
               </div>
             </div>
-            <div className="rounded-3xl border border-slate-200/90 bg-white p-6 shadow-xs">
-              <h3 className="mb-3 text-sm font-bold text-slate-900">Öne Çıkan Kategoriler</h3>
-              <div className="space-y-2">
+            <div className="rounded-lg border border-[#DADCE0] bg-white p-4">
+              <h3 className="mb-2.5 text-sm font-semibold text-[#202124]">Öne Çıkan Kategoriler</h3>
+              <div className="divide-y divide-[#E8EAED]">
                 {dash.topCategories.map((c) => (
-                  <div key={c.name} className="flex items-center justify-between text-sm">
-                    <span className="text-slate-600">{c.name}</span>
-                    <span className="font-bold text-slate-900">{c.count}</span>
+                  <div key={c.name} className="flex items-center justify-between py-1.5 text-xs">
+                    <span className="text-[#5F6368]">{c.name}</span>
+                    <span className="font-semibold text-[#202124]">{c.count}</span>
                   </div>
                 ))}
               </div>
