@@ -30,13 +30,25 @@ public sealed class GetPopularEventsQueryHandler
 
         var cached = await _cache.GetAsync<List<EventSummaryDto>>(cacheKey, cancellationToken);
         if (cached is not null)
-            return Result.Success(cached);
+        {
+            var cachedNow = DateTime.UtcNow;
+            var filteredCached = cached
+                .Where(e =>
+                    !e.Status.Equals(EventStatus.Completed.ToString(), StringComparison.OrdinalIgnoreCase) &&
+                    !e.Status.Equals(EventStatus.Cancelled.ToString(), StringComparison.OrdinalIgnoreCase) &&
+                    e.NextSessionDate.HasValue &&
+                    e.NextSessionDate.Value > cachedNow)
+                .ToList();
+            return Result.Success(filteredCached);
+        }
 
         var nowUtc = DateTime.UtcNow;
 
         var rawEvents = await _context.Events
             .AsNoTracking()
-            .Where(e => e.Status == EventStatus.Published)
+            .Where(e =>
+                e.Status == EventStatus.Published &&
+                e.EventSessions.Any(s => s.StartTime > nowUtc))
             .OrderByDescending(e => e.EventSessions.SelectMany(s => s.Tickets).Count(t => t.Status == TicketStatus.Active || t.Status == TicketStatus.Used))
             .ThenByDescending(e => e.EventSessions.Count)
             .Take(limit)

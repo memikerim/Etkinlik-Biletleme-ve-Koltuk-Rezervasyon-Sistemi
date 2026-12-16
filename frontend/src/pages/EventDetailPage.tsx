@@ -114,13 +114,18 @@ export default function EventDetailPage() {
   }
 
   const activeRating = hoverRating ?? rating;
+  const nowMs = Date.now();
+  const hasFinishedSession = event.sessions.some((s) => new Date(s.endTime).getTime() <= nowMs);
   const isEventCompleted =
     event.status === 'Completed' ||
-    event.sessions.some((s) => new Date(s.endTime).getTime() <= Date.now());
+    (event.status === 'Published' &&
+      event.sessions.length > 0 &&
+      event.sessions.every((s) => new Date(s.endTime).getTime() <= nowMs));
+  const displayEventStatus = isEventCompleted ? 'Completed' : event.status;
   const hasEligibleTicket = myTickets.some(
     (t) => t.eventTitle === event.title && (t.status === 'Active' || t.status === 'Used'),
   );
-  const canSubmitReview = Boolean(accessToken) && isEventCompleted && hasEligibleTicket;
+  const canSubmitReview = Boolean(accessToken) && (isEventCompleted || hasFinishedSession) && hasEligibleTicket;
 
   return (
     <div className="space-y-5">
@@ -132,7 +137,7 @@ export default function EventDetailPage() {
                 {event.category}
               </span>
               <span className="rounded bg-[#F1F3F4] px-2.5 py-0.5 text-xs font-medium text-[#5F6368]">
-                {translateStatus(event.status)}
+                {translateStatus(displayEventStatus)}
               </span>
             </div>
             <h1 className="mt-2 text-2xl font-semibold text-[#202124]">{event.title}</h1>

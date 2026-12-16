@@ -89,6 +89,7 @@ export default function OrganizerDashboardPage() {
       eventsApi.list({
         pageNumber: 1,
         pageSize: 50,
+        status: 'All',
         ...(isAdmin || !organizerId ? {} : { organizerId }),
       }),
     enabled: isAdmin || Boolean(organizerId),

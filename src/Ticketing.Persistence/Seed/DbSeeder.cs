@@ -112,6 +112,7 @@ public static class DbSeeder
                 }
             }
             await EnsureCompletedEventForReviewsAsync(context);
+            await SyncCompletedPastEventsAsync(context);
 
             return;
         }
@@ -248,6 +249,7 @@ public static class DbSeeder
         await context.SaveChangesAsync();
     
         await EnsureCompletedEventForReviewsAsync(context);
+        await SyncCompletedPastEventsAsync(context);
     }
 
     private static async Task EnsureCompletedEventForReviewsAsync(AppDbContext context)
@@ -277,7 +279,7 @@ public static class DbSeeder
                 Category = "Konser",
                 DurationMinutes = 110,
                 MinimumAge = 16,
-                Status = EventStatus.Published,
+                Status = EventStatus.Completed,
                 OrganizerId = organizer?.Id
             };
 
@@ -288,7 +290,7 @@ public static class DbSeeder
                 StartTime = pastStart,
                 EndTime = pastStart.AddMinutes(110),
                 BasePrice = 250.00m,
-                Status = SessionStatus.Published
+                Status = SessionStatus.Completed
             };
 
             context.Events.Add(completedEvent);
@@ -376,5 +378,47 @@ public static class DbSeeder
         }
 
         await context.SaveChangesAsync();
+    }
+
+    private static async Task SyncCompletedPastEventsAsync(AppDbContext context)
+    {
+        var nowUtc = DateTime.UtcNow;
+        var hasChanges = false;
+
+        var pastPublishedSessions = await context.EventSessions
+            .Where(s => s.Status == SessionStatus.Published && s.EndTime <= nowUtc)
+            .ToListAsync();
+
+        foreach (var session in pastPublishedSessions)
+        {
+            session.Status = SessionStatus.Completed;
+            hasChanges = true;
+        }
+
+        var pastPublishedEvents = await context.Events
+            .Include(e => e.EventSessions)
+            .Where(e =>
+                e.Status == EventStatus.Published &&
+                e.EventSessions.Any() &&
+                e.EventSessions.All(s => s.EndTime <= nowUtc))
+            .ToListAsync();
+
+        foreach (var ev in pastPublishedEvents)
+        {
+            ev.Status = EventStatus.Completed;
+            hasChanges = true;
+            foreach (var session in ev.EventSessions.Where(s => s.EndTime <= nowUtc && s.Status != SessionStatus.Cancelled))
+            {
+                if (session.Status != SessionStatus.Completed)
+                {
+                    session.Status = SessionStatus.Completed;
+                }
+            }
+        }
+
+        if (hasChanges)
+        {
+            await context.SaveChangesAsync();
+        }
     }
 }

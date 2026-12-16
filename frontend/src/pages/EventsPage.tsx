@@ -180,7 +180,7 @@ export default function EventsPage() {
   const [minPrice, setMinPrice] = useState('');
   const [maxPrice, setMaxPrice] = useState('');
   const [maxMinimumAge, setMaxMinimumAge] = useState('');
-  const [statusFilter, setStatusFilter] = useState('Published');
+  const [statusFilter, setStatusFilter] = useState('');
   const [sortOption, setSortOption] = useState('createdAt:desc');
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [pageNumber, setPageNumber] = useState(1);
@@ -258,6 +258,13 @@ export default function EventsPage() {
   const venues = venuesQuery.data ?? [];
   const organizers = organizersQuery.data ?? [];
   const popularEvents = popularQuery.data ?? [];
+  const upcomingPopularEvents = popularEvents.filter(
+    (ev) =>
+      ev.status !== 'Completed' &&
+      ev.status !== 'Cancelled' &&
+      Boolean(ev.nextSessionDate) &&
+      new Date(ev.nextSessionDate!).getTime() > Date.now(),
+  );
 
   const hasActiveFilter = Boolean(
     search.trim() ||
@@ -270,7 +277,7 @@ export default function EventsPage() {
       minPrice !== '' ||
       maxPrice !== '' ||
       maxMinimumAge !== '' ||
-      statusFilter !== 'Published' ||
+      statusFilter !== '' ||
       sortOption !== 'createdAt:desc',
   );
 
@@ -285,7 +292,7 @@ export default function EventsPage() {
     setMinPrice('');
     setMaxPrice('');
     setMaxMinimumAge('');
-    setStatusFilter('Published');
+    setStatusFilter('');
     setSortOption('createdAt:desc');
     setPageNumber(1);
   };
@@ -496,6 +503,7 @@ export default function EventsPage() {
               <label className="mb-1 block text-xs font-medium text-[#5F6368]">Satış Durumu / Sıralama</label>
               <div className="grid grid-cols-2 gap-1.5">
                 <select
+                  aria-label="Satış durumu filtresi"
                   value={statusFilter}
                   onChange={(e) => {
                     setStatusFilter(e.target.value);
@@ -503,6 +511,7 @@ export default function EventsPage() {
                   }}
                   className="w-full rounded-md border border-[#DADCE0] bg-white px-2 py-1.5 text-xs text-[#202124] outline-none focus:border-[#1A73E8]"
                 >
+                  <option value="">Tümü</option>
                   <option value="Published">Yayında</option>
                   <option value="Completed">Tamamlanan</option>
                   <option value="Cancelled">İptal</option>
@@ -564,14 +573,14 @@ export default function EventsPage() {
       </section>
 
       {/* Popular Showcase */}
-      {!hasActiveFilter && popularEvents.length > 0 && (
+      {!hasActiveFilter && upcomingPopularEvents.length > 0 && (
         <section className="space-y-3">
           <div className="flex items-center justify-between">
             <h2 className="text-base font-semibold text-[#202124]">Öne Çıkan Etkinlikler</h2>
             <span className="text-xs text-[#5F6368]">Yaklaşan popüler seanslar</span>
           </div>
           <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-            {popularEvents.map((ev) => (
+            {upcomingPopularEvents.map((ev) => (
               <EventCard key={ev.id} event={ev} featured />
             ))}
           </div>

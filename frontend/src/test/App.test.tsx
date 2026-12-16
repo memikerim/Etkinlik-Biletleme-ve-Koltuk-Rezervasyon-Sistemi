@@ -327,4 +327,46 @@ describe('Frontend temel bileşen ve akış testleri', () => {
     expect(screen.getByRole('button', { name: /Sıra A Koltuk 1/i })).toBeDisabled();
     expect(screen.getByRole('button', { name: /Seçili Koltukları Rezerve Et/i })).toBeDisabled();
   });
+
+  it('Öne Çıkan Etkinlikler bölümünde geçmiş veya tamamlanmış etkinlikler gösterilmez', async () => {
+    vi.spyOn(eventsApi, 'getCategories').mockResolvedValue(['Konser']);
+    vi.spyOn(eventsApi, 'getCities').mockResolvedValue(['İstanbul']);
+    vi.spyOn(eventsApi, 'getOrganizers').mockResolvedValue([]);
+    vi.spyOn(eventsApi, 'getPopular').mockResolvedValue([
+      {
+        id: 'ev-past-pop',
+        title: 'Geçmiş Popüler Konser',
+        category: 'Konser',
+        durationMinutes: 90,
+        minimumAge: 0,
+        status: 'Published',
+        sessionCount: 1,
+        nextSessionDate: new Date(Date.now() - 86_400_000).toISOString(),
+      },
+      {
+        id: 'ev-future-pop',
+        title: 'Yaklaşan Popüler Konser',
+        category: 'Konser',
+        durationMinutes: 120,
+        minimumAge: 0,
+        status: 'Published',
+        sessionCount: 1,
+        nextSessionDate: new Date(Date.now() + 86_400_000 * 5).toISOString(),
+      },
+    ]);
+    vi.spyOn(eventsApi, 'list').mockResolvedValue({
+      items: [],
+      pageNumber: 1,
+      pageSize: 9,
+      totalCount: 0,
+      totalPages: 0,
+      hasPreviousPage: false,
+      hasNextPage: false,
+    });
+
+    renderWithProviders(<EventsPage />);
+
+    expect(await screen.findByText('Yaklaşan Popüler Konser')).toBeInTheDocument();
+    expect(screen.queryByText('Geçmiş Popüler Konser')).not.toBeInTheDocument();
+  });
 });

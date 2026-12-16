@@ -132,10 +132,27 @@ public sealed class GetEventsQueryHandler
         if (request.MaxMinimumAge.HasValue)
             query = query.Where(e => e.MinimumAge <= request.MaxMinimumAge.Value);
 
-        if (!string.IsNullOrWhiteSpace(request.Status) &&
-            Enum.TryParse<EventStatus>(request.Status.Trim(), ignoreCase: true, out var parsedStatus))
+        if (string.IsNullOrWhiteSpace(request.Status))
         {
-            query = query.Where(e => e.Status == parsedStatus);
+            query = query.Where(e =>
+                e.Status == EventStatus.Published ||
+                e.Status == EventStatus.Completed);
+        }
+        else if (!request.Status.Trim().Equals("All", StringComparison.OrdinalIgnoreCase) &&
+                 Enum.TryParse<EventStatus>(request.Status.Trim(), ignoreCase: true, out var parsedStatus))
+        {
+            query = parsedStatus switch
+            {
+                EventStatus.Completed => query.Where(e =>
+                    e.Status == EventStatus.Completed ||
+                    (e.Status == EventStatus.Published &&
+                     e.EventSessions.Any() &&
+                     e.EventSessions.All(s => s.EndTime <= nowUtc))),
+                EventStatus.Published => query.Where(e =>
+                    e.Status == EventStatus.Published &&
+                    e.EventSessions.Any(s => s.EndTime > nowUtc)),
+                _ => query.Where(e => e.Status == parsedStatus)
+            };
         }
 
         var isAsc = string.Equals(request.SortDirection?.Trim(), "asc", StringComparison.OrdinalIgnoreCase);
@@ -188,10 +205,11 @@ public sealed class GetEventsQueryHandler
                 e.DurationMinutes,
                 e.MinimumAge,
                 e.PosterUrl,
-                Status = e.Status.ToString(),
+                Status = e.Status,
                 Sessions = e.EventSessions.Select(s => new
                 {
                     s.StartTime,
+                    s.EndTime,
                     s.BasePrice,
                     City = s.Hall.Venue.City,
                     ActiveTicketPrices = s.TicketTypes
@@ -228,6 +246,16 @@ public sealed class GetEventsQueryHandler
                             : s.BasePrice);
             }
 
+            var isEffectivelyCompleted =
+                x.Status == EventStatus.Completed ||
+                (x.Status == EventStatus.Published &&
+                 x.Sessions.Count > 0 &&
+                 x.Sessions.All(s => s.EndTime <= nowUtc));
+
+            var effectiveStatus = isEffectivelyCompleted
+                ? EventStatus.Completed.ToString()
+                : x.Status.ToString();
+
             return new EventSummaryDto(
                 x.Id,
                 x.Title,
@@ -235,7 +263,7 @@ public sealed class GetEventsQueryHandler
                 x.DurationMinutes,
                 x.MinimumAge,
                 x.PosterUrl,
-                x.Status,
+                effectiveStatus,
                 x.Sessions.Count)
             {
                 NextSessionDate = nextSession?.StartTime,
