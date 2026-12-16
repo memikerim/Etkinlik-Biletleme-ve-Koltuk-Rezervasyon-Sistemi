@@ -227,11 +227,19 @@ public sealed class GetEventsQueryHandler
 
         var items = rawItems.Select(x =>
         {
-            var nextSession = x.Sessions
-                .Where(s => s.StartTime >= nowUtc)
+            var upcomingSession = x.Sessions
+                .Where(s => s.StartTime > nowUtc)
                 .OrderBy(s => s.StartTime)
-                .FirstOrDefault()
-                ?? x.Sessions.OrderBy(s => s.StartTime).FirstOrDefault();
+                .FirstOrDefault();
+
+            var ongoingSession = x.Sessions
+                .Where(s => s.StartTime <= nowUtc && s.EndTime > nowUtc)
+                .OrderBy(s => s.StartTime)
+                .FirstOrDefault();
+
+            var nextSession = upcomingSession
+                ?? ongoingSession
+                ?? x.Sessions.OrderByDescending(s => s.EndTime).FirstOrDefault();
 
             decimal? minPrice = null;
             if (x.Sessions.Count > 0)
@@ -252,6 +260,12 @@ public sealed class GetEventsQueryHandler
                  x.Sessions.Count > 0 &&
                  x.Sessions.All(s => s.EndTime <= nowUtc));
 
+            var isOngoing =
+                !isEffectivelyCompleted &&
+                x.Status == EventStatus.Published &&
+                ongoingSession is not null &&
+                upcomingSession is null;
+
             var effectiveStatus = isEffectivelyCompleted
                 ? EventStatus.Completed.ToString()
                 : x.Status.ToString();
@@ -267,6 +281,8 @@ public sealed class GetEventsQueryHandler
                 x.Sessions.Count)
             {
                 NextSessionDate = nextSession?.StartTime,
+                NextSessionEndDate = nextSession?.EndTime,
+                IsOngoing = isOngoing,
                 City = nextSession?.City,
                 MinPrice = minPrice
             };

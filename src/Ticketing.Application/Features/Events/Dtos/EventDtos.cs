@@ -11,6 +11,8 @@ public record EventSummaryDto(
     int SessionCount)
 {
     public DateTime? NextSessionDate { get; init; }
+    public DateTime? NextSessionEndDate { get; init; }
+    public bool IsOngoing { get; init; }
     public string? City { get; init; }
     public decimal? MinPrice { get; init; }
 }

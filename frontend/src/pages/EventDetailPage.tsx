@@ -116,12 +116,27 @@ export default function EventDetailPage() {
   const activeRating = hoverRating ?? rating;
   const nowMs = Date.now();
   const hasFinishedSession = event.sessions.some((s) => new Date(s.endTime).getTime() <= nowMs);
+  const hasUpcomingSession = event.sessions.some((s) => new Date(s.startTime).getTime() > nowMs);
+  const hasOngoingSession = event.sessions.some((s) => {
+    const start = new Date(s.startTime).getTime();
+    const end = new Date(s.endTime).getTime();
+    return start <= nowMs && end > nowMs;
+  });
   const isEventCompleted =
     event.status === 'Completed' ||
     (event.status === 'Published' &&
       event.sessions.length > 0 &&
       event.sessions.every((s) => new Date(s.endTime).getTime() <= nowMs));
-  const displayEventStatus = isEventCompleted ? 'Completed' : event.status;
+  const isEventOngoing =
+    !isEventCompleted &&
+    event.status === 'Published' &&
+    hasOngoingSession &&
+    !hasUpcomingSession;
+  const statusBadgeLabel = isEventCompleted
+    ? translateStatus('Completed')
+    : isEventOngoing
+      ? 'Devam Ediyor'
+      : translateStatus(event.status);
   const hasEligibleTicket = myTickets.some(
     (t) => t.eventTitle === event.title && (t.status === 'Active' || t.status === 'Used'),
   );
@@ -136,8 +151,14 @@ export default function EventDetailPage() {
               <span className="rounded bg-[#E8F0FE] px-2.5 py-0.5 text-xs font-medium text-[#1A73E8]">
                 {event.category}
               </span>
-              <span className="rounded bg-[#F1F3F4] px-2.5 py-0.5 text-xs font-medium text-[#5F6368]">
-                {translateStatus(displayEventStatus)}
+              <span
+                className={`rounded px-2.5 py-0.5 text-xs font-medium ${
+                  isEventOngoing
+                    ? 'bg-[#FEF7E0] text-[#B06000]'
+                    : 'bg-[#F1F3F4] text-[#5F6368]'
+                }`}
+              >
+                {statusBadgeLabel}
               </span>
             </div>
             <h1 className="mt-2 text-2xl font-semibold text-[#202124]">{event.title}</h1>
@@ -193,12 +214,14 @@ export default function EventDetailPage() {
         ) : (
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
             {event.sessions.map((session) => {
-              const nowMs = Date.now();
-              const isSessionPast =
+              const sessionStartMs = new Date(session.startTime).getTime();
+              const sessionEndMs = new Date(session.endTime).getTime();
+              const isSessionCompleted =
                 event.status === 'Completed' ||
                 event.status === 'Cancelled' ||
-                new Date(session.startTime).getTime() <= nowMs ||
-                new Date(session.endTime).getTime() <= nowMs;
+                sessionEndMs <= nowMs;
+              const isSessionOngoing =
+                !isSessionCompleted && sessionStartMs <= nowMs && sessionEndMs > nowMs;
 
               return (
                 <div
@@ -207,7 +230,15 @@ export default function EventDetailPage() {
                 >
                   <div className="space-y-1">
                     <div className="flex items-center gap-1.5 text-sm font-semibold text-[#202124]">
-                      <Calendar className={`h-4 w-4 ${isSessionPast ? 'text-[#5F6368]' : 'text-[#1A73E8]'}`} />
+                      <Calendar
+                        className={`h-4 w-4 ${
+                          isSessionCompleted
+                            ? 'text-[#5F6368]'
+                            : isSessionOngoing
+                              ? 'text-[#B06000]'
+                              : 'text-[#1A73E8]'
+                        }`}
+                      />
                       {new Date(session.startTime).toLocaleString('tr-TR', {
                         dateStyle: 'medium',
                         timeStyle: 'short',
@@ -217,7 +248,15 @@ export default function EventDetailPage() {
                       <MapPin className="h-3.5 w-3.5" />
                       {session.venueName} — {session.hallName} ({session.city})
                     </div>
-                    <p className={`text-sm font-semibold ${isSessionPast ? 'text-[#5F6368]' : 'text-[#1A73E8]'}`}>
+                    <p
+                      className={`text-sm font-semibold ${
+                        isSessionCompleted
+                          ? 'text-[#5F6368]'
+                          : isSessionOngoing
+                            ? 'text-[#B06000]'
+                            : 'text-[#1A73E8]'
+                      }`}
+                    >
                       {session.basePrice.toLocaleString('tr-TR', {
                         style: 'currency',
                         currency: 'TRY',
@@ -226,13 +265,21 @@ export default function EventDetailPage() {
                     </p>
                   </div>
 
-                  {isSessionPast ? (
+                  {isSessionCompleted ? (
                     <button
                       type="button"
                       disabled
                       className="inline-flex cursor-not-allowed items-center justify-center rounded-md border border-[#DADCE0] bg-[#F1F3F4] px-4 py-2 text-xs font-medium text-[#5F6368]"
                     >
                       Seans Tamamlandı
+                    </button>
+                  ) : isSessionOngoing ? (
+                    <button
+                      type="button"
+                      disabled
+                      className="inline-flex cursor-not-allowed items-center justify-center rounded-md border border-[#FEEFC3] bg-[#FEF7E0] px-4 py-2 text-xs font-medium text-[#B06000]"
+                    >
+                      Satış Kapandı · Devam Ediyor
                     </button>
                   ) : (
                     <Link

@@ -5,12 +5,13 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import LoginPage from '../pages/LoginPage';
 import EventsPage from '../pages/EventsPage';
+import EventDetailPage from '../pages/EventDetailPage';
 import SeatSelectionPage from '../pages/SeatSelectionPage';
 import { ProtectedRoute } from '../components/ProtectedRoute';
 import { UnauthorizedPage } from '../pages/StatusPages';
 import { ErrorState } from '../components/States';
 import { useAuthStore } from '../store/authStore';
-import { eventsApi, paymentsApi, reservationsApi } from '../api/endpoints';
+import { eventsApi, paymentsApi, reservationsApi, reviewsApi } from '../api/endpoints';
 
 vi.mock('../hooks/useSeatHub', () => ({
   useSeatHub: () => 'connected',
@@ -368,5 +369,94 @@ describe('Frontend temel bileşen ve akış testleri', () => {
 
     expect(await screen.findByText('Yaklaşan Popüler Konser')).toBeInTheDocument();
     expect(screen.queryByText('Geçmiş Popüler Konser')).not.toBeInTheDocument();
+  });
+
+  it('Başlamış ama bitmemiş etkinlik kartında Devam Ediyor rozeti ve Etkinliği Gör bağlantısı görünür', async () => {
+    const startTime = new Date(Date.now() - 20 * 60_000).toISOString();
+    const endTime = new Date(Date.now() + 100 * 60_000).toISOString();
+
+    vi.spyOn(eventsApi, 'getCategories').mockResolvedValue(['Konser']);
+    vi.spyOn(eventsApi, 'getCities').mockResolvedValue(['İstanbul']);
+    vi.spyOn(eventsApi, 'getOrganizers').mockResolvedValue([]);
+    vi.spyOn(eventsApi, 'getPopular').mockResolvedValue([]);
+    vi.spyOn(eventsApi, 'list').mockResolvedValue({
+      items: [
+        {
+          id: 'ev-ongoing',
+          title: 'Canlı Devam Eden Konser',
+          category: 'Konser',
+          durationMinutes: 120,
+          minimumAge: 0,
+          status: 'Published',
+          sessionCount: 1,
+          nextSessionDate: startTime,
+          nextSessionEndDate: endTime,
+          isOngoing: true,
+        },
+      ],
+      pageNumber: 1,
+      pageSize: 9,
+      totalCount: 1,
+      totalPages: 1,
+      hasPreviousPage: false,
+      hasNextPage: false,
+    });
+
+    renderWithProviders(<EventsPage />);
+
+    expect(await screen.findByText('Canlı Devam Eden Konser')).toBeInTheDocument();
+    expect(screen.getByText('Devam Ediyor')).toBeInTheDocument();
+    expect(screen.getByText('Etkinliği Gör')).toBeInTheDocument();
+    expect(screen.queryByText('Tamamlandı')).not.toBeInTheDocument();
+    expect(screen.queryByText('Bilet Al')).not.toBeInTheDocument();
+  });
+
+  it('Etkinlik detayında devam eden seansta Devam Ediyor rozeti ve Satış Kapandı butonu görünür', async () => {
+    const startTime = new Date(Date.now() - 20 * 60_000).toISOString();
+    const endTime = new Date(Date.now() + 100 * 60_000).toISOString();
+
+    vi.spyOn(eventsApi, 'getById').mockResolvedValue({
+      id: 'ev-ongoing',
+      title: 'Canlı Devam Eden Konser',
+      description: 'Şu an sahnede.',
+      category: 'Konser',
+      durationMinutes: 120,
+      minimumAge: 0,
+      status: 'Published',
+      sessions: [
+        {
+          sessionId: 'sess-ongoing',
+          eventId: 'ev-ongoing',
+          eventTitle: 'Canlı Devam Eden Konser',
+          category: 'Konser',
+          durationMinutes: 120,
+          venueName: 'Zorlu PSM',
+          city: 'İstanbul',
+          hallName: 'Ana Sahne',
+          startTime,
+          endTime,
+          basePrice: 500,
+        },
+      ],
+    });
+    vi.spyOn(reviewsApi, 'listByEvent').mockResolvedValue({
+      eventId: 'ev-ongoing',
+      averageRating: 0,
+      totalReviews: 0,
+      reviews: [],
+    });
+
+    renderWithProviders(
+      <Routes>
+        <Route path="/events/:id" element={<EventDetailPage />} />
+      </Routes>,
+      ['/events/ev-ongoing'],
+    );
+
+    expect(await screen.findByText('Canlı Devam Eden Konser')).toBeInTheDocument();
+    expect(screen.getByText('Devam Ediyor')).toBeInTheDocument();
+    const closedBtn = screen.getByRole('button', { name: /Satış Kapandı · Devam Ediyor/i });
+    expect(closedBtn).toBeDisabled();
+    expect(screen.queryByText('Seans Tamamlandı')).not.toBeInTheDocument();
   });
 });

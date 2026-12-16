@@ -20,10 +20,23 @@ import type { EventSummaryDto } from '../types/api';
 function EventCard({ event, featured = false }: { event: EventSummaryDto; featured?: boolean }) {
   const [posterFailed, setPosterFailed] = useState(false);
 
-  const isCompleted =
-    event.status === 'Completed' ||
-    (Boolean(event.nextSessionDate) && new Date(event.nextSessionDate!).getTime() <= Date.now());
+  const nowMs = Date.now();
+  const startMs = event.nextSessionDate ? new Date(event.nextSessionDate).getTime() : null;
+  const endMs = event.nextSessionEndDate
+    ? new Date(event.nextSessionEndDate).getTime()
+    : startMs !== null
+      ? startMs + Math.max(0, event.durationMinutes) * 60_000
+      : null;
+
   const isCancelled = event.status === 'Cancelled';
+  const isCompleted =
+    !isCancelled &&
+    (event.status === 'Completed' || (endMs !== null && endMs <= nowMs));
+  const isOngoing =
+    !isCancelled &&
+    !isCompleted &&
+    (Boolean(event.isOngoing) ||
+      (startMs !== null && endMs !== null && startMs <= nowMs && endMs > nowMs));
   const hasPoster = Boolean(event.posterUrl) && !posterFailed;
 
   const formattedDate = event.nextSessionDate
@@ -66,6 +79,10 @@ function EventCard({ event, featured = false }: { event: EventSummaryDto; featur
               <span className="rounded bg-[#F1F3F4] px-2 py-0.5 text-[11px] font-medium text-[#5F6368] ring-1 ring-[#DADCE0]">
                 Tamamlandı
               </span>
+            ) : isOngoing ? (
+              <span className="rounded bg-[#FEF7E0] px-2 py-0.5 text-[11px] font-medium text-[#B06000] ring-1 ring-[#FEEFC3]">
+                Devam Ediyor
+              </span>
             ) : isCancelled ? (
               <span className="rounded bg-[#FCE8E6] px-2 py-0.5 text-[11px] font-medium text-[#C5221F]">
                 İptal Edildi
@@ -94,6 +111,10 @@ function EventCard({ event, featured = false }: { event: EventSummaryDto; featur
               <span className="rounded bg-[#E8EAED] px-2 py-0.5 text-[11px] font-medium text-[#5F6368]">
                 Tamamlandı
               </span>
+            ) : isOngoing ? (
+              <span className="rounded bg-[#FEF7E0] px-2 py-0.5 text-[11px] font-medium text-[#B06000]">
+                Devam Ediyor
+              </span>
             ) : isCancelled ? (
               <span className="rounded bg-[#FCE8E6] px-2 py-0.5 text-[11px] font-medium text-[#C5221F]">
                 İptal Edildi
@@ -119,7 +140,11 @@ function EventCard({ event, featured = false }: { event: EventSummaryDto; featur
             {event.title}
           </h3>
           {highlightParts.length > 0 && (
-            <p className={`mt-1 text-xs font-medium ${isCompleted ? 'text-[#5F6368]' : 'text-[#1A73E8]'}`}>
+            <p
+              className={`mt-1 text-xs font-medium ${
+                isCompleted ? 'text-[#5F6368]' : isOngoing ? 'text-[#B06000]' : 'text-[#1A73E8]'
+              }`}
+            >
               {highlightParts.join(' · ')}
             </p>
           )}
@@ -142,6 +167,8 @@ function EventCard({ event, featured = false }: { event: EventSummaryDto; featur
         <div className="mt-3.5 flex items-center justify-between border-t border-[#E8EAED] pt-3">
           {isCompleted ? (
             <span className="text-xs font-medium text-[#5F6368]">Etkinlik tamamlandı</span>
+          ) : isOngoing ? (
+            <span className="text-xs font-medium text-[#B06000]">Satış kapandı · Devam ediyor</span>
           ) : isCancelled ? (
             <span className="text-xs font-medium text-[#C5221F]">Satış kapalı</span>
           ) : formattedMinPrice ? (
@@ -153,7 +180,7 @@ function EventCard({ event, featured = false }: { event: EventSummaryDto; featur
             <span className="text-xs font-medium text-[#137333]">Koltuk seçimi açık</span>
           )}
 
-          {isCompleted || isCancelled ? (
+          {isCompleted || isOngoing || isCancelled ? (
             <span className="inline-flex items-center gap-1 rounded-md border border-[#DADCE0] bg-[#F8F9FA] px-2.5 py-1 text-xs font-medium text-[#202124] transition group-hover:border-[#1A73E8] group-hover:text-[#1A73E8]">
               Etkinliği Gör
             </span>

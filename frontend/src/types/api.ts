@@ -66,6 +66,8 @@ export interface EventSummaryDto {
   status: string;
   sessionCount: number;
   nextSessionDate?: string | null;
+  nextSessionEndDate?: string | null;
+  isOngoing?: boolean;
   city?: string | null;
   minPrice?: number | null;
 }
