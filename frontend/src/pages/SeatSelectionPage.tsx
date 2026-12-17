@@ -17,6 +17,7 @@ import { extractProblemMessage } from '../api/client';
 import { useSeatHub } from '../hooks/useSeatHub';
 import { useAuthStore } from '../store/authStore';
 import { ErrorState, PageSkeleton } from '../components/States';
+import { ConfirmModal } from '../components/ConfirmModal';
 import { translateSeatCategory } from '../utils/labels';
 import type {
   CreatePaymentCardInput,
@@ -142,6 +143,7 @@ export default function SeatSelectionPage() {
   const warnedReservationIdRef = useRef<string | null>(null);
   const syncingExpiryIdRef = useRef<string | null>(null);
   const [isSyncingExpiry, setIsSyncingExpiry] = useState(false);
+  const [cancelConfirmOpen, setCancelConfirmOpen] = useState(false);
 
   const resumeReservationId = searchParams.get('reservationId');
 
@@ -424,13 +426,17 @@ export default function SeatSelectionPage() {
   const cancelMutation = useMutation({
     mutationFn: () => reservationsApi.cancel(reservation!.reservationId),
     onSuccess: () => {
+      setCancelConfirmOpen(false);
       setReservation(null);
       clearResumeParam();
       setAlertMessage(null);
       refetchAvailability();
       queryClient.invalidateQueries({ queryKey: ['my-reservations'] });
     },
-    onError: (err) => setAlertMessage(extractProblemMessage(err)),
+    onError: (err) => {
+      setCancelConfirmOpen(false);
+      setAlertMessage(extractProblemMessage(err));
+    },
   });
 
   const rows = useMemo(() => {
@@ -1007,7 +1013,7 @@ export default function SeatSelectionPage() {
                     <button
                       type="button"
                       disabled={cancelMutation.isPending}
-                      onClick={() => cancelMutation.mutate()}
+                      onClick={() => setCancelConfirmOpen(true)}
                       className="rounded-md border border-[#DADCE0] bg-white px-2.5 py-1.5 text-xs font-medium text-[#C5221F] hover:bg-[#FCE8E6] disabled:opacity-50"
                     >
                       İptal Et
@@ -1019,6 +1025,17 @@ export default function SeatSelectionPage() {
           </div>
         </div>
       )}
+
+      <ConfirmModal
+        open={cancelConfirmOpen && Boolean(reservation)}
+        title="Rezervasyonu İptal Et"
+        description="Rezervasyonu iptal etmek istediğinize emin misiniz? Seçili koltuklar serbest bırakılacak."
+        confirmLabel="İptal Et"
+        variant="danger"
+        loading={cancelMutation.isPending}
+        onConfirm={() => cancelMutation.mutate()}
+        onCancel={() => setCancelConfirmOpen(false)}
+      />
     </div>
   );
 }

@@ -595,4 +595,74 @@ describe('Frontend temel bileşen ve akış testleri', () => {
     });
     expect(await screen.findByText('Geçmiş Caz Konseri')).toBeInTheDocument();
   });
+
+  it('SeatSelectionPage rezervasyon iptalinde önce ConfirmModal açar, onaylanınca iptal eder', async () => {
+    useAuthStore.getState().setAuth({
+      accessToken: 'fake-token',
+      refreshToken: 'fake-refresh',
+      refreshTokenExpiresAt: new Date(Date.now() + 3600_000).toISOString(),
+      email: 'user@ticketing.com',
+      firstName: 'Test',
+      lastName: 'Kullanıcı',
+      role: 'Customer',
+    });
+
+    vi.spyOn(eventsApi, 'getSeatAvailability').mockResolvedValue({
+      sessionId: 'sess-1',
+      eventTitle: 'Test Konseri',
+      hallName: 'Ana Salon',
+      startTime: new Date(Date.now() + 86_400_000).toISOString(),
+      totalSeats: 1,
+      availableCount: 1,
+      lockedCount: 0,
+      soldCount: 0,
+      inactiveCount: 0,
+      currentUserActiveSeatCount: 0,
+      seats: [
+        { seatId: 's1', rowNumber: 'A', seatNumber: 1, category: 'Vip', price: 500, status: 'Available' },
+      ],
+    });
+
+    vi.spyOn(reservationsApi, 'create').mockResolvedValue({
+      reservationId: 'res-cancel-1',
+      sessionId: 'sess-1',
+      eventTitle: 'Test Konseri',
+      sessionStartTime: new Date(Date.now() + 86_400_000).toISOString(),
+      status: 'Pending',
+      expiresAt: new Date(Date.now() + 600_000).toISOString(),
+      totalPrice: 500,
+      items: [{ seatId: 's1', rowNumber: 'A', seatNumber: 1, category: 'Vip', price: 500 }],
+    });
+
+    const cancelSpy = vi.spyOn(reservationsApi, 'cancel').mockResolvedValue({} as never);
+
+    const user = userEvent.setup();
+    renderWithProviders(
+      <Routes>
+        <Route path="/sessions/:sessionId/seats" element={<SeatSelectionPage />} />
+      </Routes>,
+      ['/sessions/sess-1/seats'],
+    );
+
+    const seatBtn = await screen.findByRole('button', { name: /Sıra A Koltuk 1/i });
+    await user.click(seatBtn);
+    await user.click(screen.getByRole('button', { name: /Seçili Koltukları Rezerve Et/i }));
+
+    const cancelTrigger = await screen.findByRole('button', { name: 'İptal Et' });
+    await user.click(cancelTrigger);
+
+    expect(cancelSpy).not.toHaveBeenCalled();
+    expect(
+      screen.getByText('Rezervasyonu iptal etmek istediğinize emin misiniz? Seçili koltuklar serbest bırakılacak.'),
+    ).toBeInTheDocument();
+
+    const dialog = screen.getByRole('dialog');
+    const confirmBtn = dialog.querySelector('button.bg-\\[\\#C5221F\\]') as HTMLButtonElement;
+    expect(confirmBtn).toBeTruthy();
+    await user.click(confirmBtn);
+
+    await waitFor(() => {
+      expect(cancelSpy).toHaveBeenCalledWith('res-cancel-1');
+    });
+  });
 });
