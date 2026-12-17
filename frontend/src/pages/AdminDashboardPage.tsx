@@ -18,6 +18,7 @@ import {
 import { adminUsersApi, hallsApi, outboxApi, reportsApi, ticketsApi, venuesApi } from '../api/endpoints';
 import { extractProblemMessage } from '../api/client';
 import { ErrorState, PageSkeleton } from '../components/States';
+import { ConfirmModal } from '../components/ConfirmModal';
 import { translateRole, translateSeatCategory, translateStatus } from '../utils/labels';
 import type { UserRole, ValidateTicketResponse } from '../types/api';
 
@@ -31,6 +32,12 @@ export default function AdminDashboardPage() {
   const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState<AdminTab>('users');
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const [confirmAction, setConfirmAction] = useState<{
+    title: string;
+    description: string;
+    confirmLabel: string;
+    onConfirm: () => void;
+  } | null>(null);
 
   const [userSearch, setUserSearch] = useState('');
 
@@ -459,11 +466,17 @@ export default function AdminDashboardPage() {
                     type="button"
                     title="Mekânı Sil"
                     disabled={deleteVenueMutation.isPending}
-                    onClick={() => {
-                      if (window.confirm(`"${v.name}" mekânını silmek istediğinize emin misiniz?`)) {
-                        deleteVenueMutation.mutate(v.id);
-                      }
-                    }}
+                    onClick={() =>
+                      setConfirmAction({
+                        title: 'Mekânı Sil',
+                        description: `"${v.name}" mekânını silmek istediğinize emin misiniz? Bu işlem geri alınamaz.`,
+                        confirmLabel: 'Sil',
+                        onConfirm: () =>
+                          deleteVenueMutation.mutate(v.id, {
+                            onSettled: () => setConfirmAction(null),
+                          }),
+                      })
+                    }
                     className="rounded p-1 text-[#5F6368] hover:bg-[#FCE8E6] hover:text-[#C5221F]"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
@@ -538,15 +551,17 @@ export default function AdminDashboardPage() {
                           type="button"
                           title="Salonu ve Koltuklarını Sil"
                           disabled={deleteHallMutation.isPending}
-                          onClick={() => {
-                            if (
-                              window.confirm(
-                                `"${h.name}" salonunu ve içindeki koltukları silmek istediğinize emin misiniz?`,
-                              )
-                            ) {
-                              deleteHallMutation.mutate(h.id);
-                            }
-                          }}
+                          onClick={() =>
+                            setConfirmAction({
+                              title: 'Salonu Sil',
+                              description: `"${h.name}" salonunu ve içindeki tüm koltukları silmek istediğinize emin misiniz? Bu işlem geri alınamaz.`,
+                              confirmLabel: 'Sil',
+                              onConfirm: () =>
+                                deleteHallMutation.mutate(h.id, {
+                                  onSettled: () => setConfirmAction(null),
+                                }),
+                            })
+                          }
                           className="rounded p-1 text-[#5F6368] hover:bg-[#FCE8E6] hover:text-[#C5221F]"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
@@ -877,6 +892,17 @@ export default function AdminDashboardPage() {
           </div>
         </div>
       )}
+
+      <ConfirmModal
+        open={Boolean(confirmAction)}
+        title={confirmAction?.title ?? ''}
+        description={confirmAction?.description ?? ''}
+        confirmLabel={confirmAction?.confirmLabel ?? 'Onayla'}
+        variant="danger"
+        loading={deleteVenueMutation.isPending || deleteHallMutation.isPending}
+        onConfirm={() => confirmAction?.onConfirm()}
+        onCancel={() => setConfirmAction(null)}
+      />
     </div>
   );
 }

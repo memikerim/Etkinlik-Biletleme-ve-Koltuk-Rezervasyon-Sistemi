@@ -7,6 +7,7 @@ using Hangfire;
 using Hangfire.PostgreSql;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.IdentityModel.Tokens;
@@ -122,6 +123,31 @@ try
     });
 
     // 5. ASP.NET Core 9 Rate Limiter
+    static string ResolveClientIp(HttpContext httpContext)
+    {
+        var forwardedFor = httpContext.Request.Headers["X-Forwarded-For"].FirstOrDefault();
+        if (!string.IsNullOrWhiteSpace(forwardedFor))
+        {
+            var firstIp = forwardedFor
+                .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .FirstOrDefault();
+            if (!string.IsNullOrWhiteSpace(firstIp))
+                return firstIp;
+        }
+
+        return httpContext.Connection.RemoteIpAddress?.ToString() ?? "anonymous";
+    }
+
+    static string ResolveUserOrIpPartitionKey(HttpContext httpContext)
+    {
+        var userId = httpContext.User.FindFirstValue(ClaimTypes.NameIdentifier)
+            ?? httpContext.User.FindFirstValue("sub");
+
+        return !string.IsNullOrWhiteSpace(userId)
+            ? $"user:{userId}"
+            : $"ip:{ResolveClientIp(httpContext)}";
+    }
+
     builder.Services.AddRateLimiter(options =>
     {
         options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -139,10 +165,10 @@ try
 
         options.AddPolicy("auth-policy", httpContext =>
             RateLimitPartition.GetFixedWindowLimiter(
-                partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "anonymous",
+                partitionKey: $"ip:{ResolveClientIp(httpContext)}",
                 factory: _ => new FixedWindowRateLimiterOptions
                 {
-                    PermitLimit = builder.Configuration.GetValue("RateLimiting:OverrideLimit", 5),
+                    PermitLimit = builder.Configuration.GetValue("RateLimiting:OverrideLimit", 15),
                     Window = TimeSpan.FromMinutes(1),
                     QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
                     QueueLimit = 0
@@ -150,10 +176,10 @@ try
 
         options.AddPolicy("reservation-policy", httpContext =>
             RateLimitPartition.GetFixedWindowLimiter(
-                partitionKey: httpContext.User.Identity?.Name ?? httpContext.Connection.RemoteIpAddress?.ToString() ?? "anonymous",
+                partitionKey: ResolveUserOrIpPartitionKey(httpContext),
                 factory: _ => new FixedWindowRateLimiterOptions
                 {
-                    PermitLimit = builder.Configuration.GetValue("RateLimiting:OverrideLimit", 10),
+                    PermitLimit = builder.Configuration.GetValue("RateLimiting:OverrideLimit", 20),
                     Window = TimeSpan.FromMinutes(1),
                     QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
                     QueueLimit = 0
@@ -161,10 +187,10 @@ try
 
         options.AddPolicy("payment-policy", httpContext =>
             RateLimitPartition.GetFixedWindowLimiter(
-                partitionKey: httpContext.User.Identity?.Name ?? httpContext.Connection.RemoteIpAddress?.ToString() ?? "anonymous",
+                partitionKey: ResolveUserOrIpPartitionKey(httpContext),
                 factory: _ => new FixedWindowRateLimiterOptions
                 {
-                    PermitLimit = builder.Configuration.GetValue("RateLimiting:OverrideLimit", 5),
+                    PermitLimit = builder.Configuration.GetValue("RateLimiting:OverrideLimit", 30),
                     Window = TimeSpan.FromMinutes(1),
                     QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
                     QueueLimit = 0
@@ -172,7 +198,7 @@ try
 
         options.AddPolicy("search-policy", httpContext =>
             RateLimitPartition.GetFixedWindowLimiter(
-                partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "anonymous",
+                partitionKey: $"ip:{ResolveClientIp(httpContext)}",
                 factory: _ => new FixedWindowRateLimiterOptions
                 {
                     PermitLimit = builder.Configuration.GetValue("RateLimiting:OverrideLimit", 30),
@@ -311,13 +337,20 @@ try
 
     var app = builder.Build();
 
+    var forwardedHeadersOptions = new ForwardedHeadersOptions
+    {
+        ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto
+    };
+    forwardedHeadersOptions.KnownNetworks.Clear();
+    forwardedHeadersOptions.KnownProxies.Clear();
+    app.UseForwardedHeaders(forwardedHeadersOptions);
+
     app.UseMiddleware<CorrelationIdMiddleware>();
     app.UseSerilogRequestLogging();
     app.UseMiddleware<ExceptionHandlingMiddleware>();
     app.UseMiddleware<SecurityHeadersMiddleware>();
 
     app.UseCors(corsPolicyName);
-    app.UseRateLimiter();
 
     if (app.Environment.IsDevelopment() || app.Configuration.GetValue<bool>("SeedOnStartup", true))
     {
@@ -341,6 +374,7 @@ try
 
     app.UseAuthentication();
     app.UseAuthorization();
+    app.UseRateLimiter();
 
     static Task WriteHealthResponse(HttpContext ctx, HealthReport report)
     {

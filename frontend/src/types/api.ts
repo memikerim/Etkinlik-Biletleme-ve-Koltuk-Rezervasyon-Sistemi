@@ -26,6 +26,8 @@ export interface AuthResponse {
   refreshTokenExpiresAt: string;
   email: string;
   role: UserRole;
+  firstName?: string;
+  lastName?: string;
 }
 
 export interface UserProfileDto {

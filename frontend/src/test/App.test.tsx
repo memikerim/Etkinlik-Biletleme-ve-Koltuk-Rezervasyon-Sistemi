@@ -8,10 +8,12 @@ import EventsPage from '../pages/EventsPage';
 import EventDetailPage from '../pages/EventDetailPage';
 import SeatSelectionPage from '../pages/SeatSelectionPage';
 import { ProtectedRoute } from '../components/ProtectedRoute';
+import { Layout } from '../components/Layout';
+import { ConfirmModal } from '../components/ConfirmModal';
 import { UnauthorizedPage } from '../pages/StatusPages';
 import { ErrorState } from '../components/States';
 import { useAuthStore } from '../store/authStore';
-import { eventsApi, paymentsApi, reservationsApi, reviewsApi } from '../api/endpoints';
+import { eventsApi, notificationsApi, paymentsApi, reservationsApi, reviewsApi } from '../api/endpoints';
 
 vi.mock('../hooks/useSeatHub', () => ({
   useSeatHub: () => 'connected',
@@ -458,5 +460,103 @@ describe('Frontend temel bileşen ve akış testleri', () => {
     const closedBtn = screen.getByRole('button', { name: /Satış Kapandı · Devam Ediyor/i });
     expect(closedBtn).toBeDisabled();
     expect(screen.queryByText('Seans Tamamlandı')).not.toBeInTheDocument();
+  });
+
+  it('ConfirmModal onay ve ESC ile kapatma işlemlerini çalıştırır', async () => {
+    const onConfirm = vi.fn();
+    const onCancel = vi.fn();
+    const user = userEvent.setup();
+
+    render(
+      <ConfirmModal
+        open
+        title="Bileti İade Et"
+        description="Bu işlem geri alınamaz."
+        confirmLabel="İade Et"
+        variant="danger"
+        onConfirm={onConfirm}
+        onCancel={onCancel}
+      />,
+    );
+
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'İade Et' }));
+    expect(onConfirm).toHaveBeenCalledTimes(1);
+
+    await user.keyboard('{Escape}');
+    expect(onCancel).toHaveBeenCalledTimes(1);
+  });
+
+  it('Layout sağ üst kullanıcı butonunda e-posta yerine ad soyad gösterir', async () => {
+    useAuthStore.getState().setAuth({
+      accessToken: 'fake-token',
+      refreshToken: 'fake-refresh',
+      refreshTokenExpiresAt: new Date(Date.now() + 3600_000).toISOString(),
+      email: 'organizer3@ticketing.com',
+      firstName: 'Deniz',
+      lastName: 'Kaya',
+      role: 'Organizer',
+    });
+    vi.spyOn(notificationsApi, 'unreadCount').mockResolvedValue({ unreadCount: 0 });
+
+    const user = userEvent.setup();
+    renderWithProviders(
+      <Routes>
+        <Route element={<Layout />}>
+          <Route path="/" element={<div>Ana Sayfa</div>} />
+        </Route>
+      </Routes>,
+      ['/'],
+    );
+
+    const userMenuBtn = await screen.findByRole('button', { name: /Deniz Kaya/i });
+    expect(userMenuBtn).toHaveTextContent('D');
+    expect(userMenuBtn).toHaveTextContent('Deniz Kaya');
+    expect(userMenuBtn).not.toHaveTextContent('organizer3@ticketing.com');
+
+    await user.click(userMenuBtn);
+    expect(screen.getByText('organizer3@ticketing.com')).toBeInTheDocument();
+  });
+
+  it('EventsPage varsayılan sıralamada aktif etkinlikleri tamamlananların önünde gösterir', async () => {
+    vi.spyOn(eventsApi, 'getCategories').mockResolvedValue(['Konser']);
+    vi.spyOn(eventsApi, 'getCities').mockResolvedValue(['İstanbul']);
+    vi.spyOn(eventsApi, 'getPopular').mockResolvedValue([]);
+    vi.spyOn(eventsApi, 'list').mockResolvedValue({
+      items: [
+        {
+          id: 'ev-past',
+          title: 'Geçmiş Caz Konseri',
+          category: 'Konser',
+          durationMinutes: 90,
+          minimumAge: 0,
+          status: 'Completed',
+          sessionCount: 1,
+          nextSessionDate: new Date(Date.now() - 86_400_000).toISOString(),
+        },
+        {
+          id: 'ev-future',
+          title: 'Mor ve Ötesi Senfonik',
+          category: 'Konser',
+          durationMinutes: 120,
+          minimumAge: 0,
+          status: 'Published',
+          sessionCount: 1,
+          nextSessionDate: new Date(Date.now() + 3 * 86_400_000).toISOString(),
+        },
+      ],
+      pageNumber: 1,
+      pageSize: 9,
+      totalCount: 2,
+      totalPages: 1,
+      hasPreviousPage: false,
+      hasNextPage: false,
+    });
+
+    renderWithProviders(<EventsPage />);
+
+    const headings = await screen.findAllByRole('heading', { level: 3 });
+    const titles = headings.map((h) => h.textContent);
+    expect(titles.indexOf('Mor ve Ötesi Senfonik')).toBeLessThan(titles.indexOf('Geçmiş Caz Konseri'));
   });
 });

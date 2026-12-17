@@ -189,7 +189,17 @@ public sealed class GetEventsQueryHandler
                                     seat.Category == SeatCategory.Balcony ? s.BasePrice * 0.8m :
                                     seat.Category == SeatCategory.Vip ? s.BasePrice * 1.5m : s.BasePrice)
                             : s.BasePrice)) ?? 0m),
-            _ => isAsc ? query.OrderBy(e => e.CreatedAt) : query.OrderByDescending(e => e.CreatedAt)
+            _ => isAsc
+                ? query.OrderBy(e => e.CreatedAt)
+                : query
+                    .OrderBy(e =>
+                        e.Status == EventStatus.Completed ||
+                        (e.Status == EventStatus.Published &&
+                         e.EventSessions.Any() &&
+                         e.EventSessions.All(s => s.EndTime <= nowUtc))
+                            ? 1
+                            : 0)
+                    .ThenByDescending(e => e.CreatedAt)
         };
 
         var totalCount = await query.CountAsync(cancellationToken);

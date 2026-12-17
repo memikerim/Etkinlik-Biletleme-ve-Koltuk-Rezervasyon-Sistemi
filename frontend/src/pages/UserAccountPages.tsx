@@ -14,11 +14,13 @@ import {
 } from '../api/endpoints';
 import { extractProblemMessage } from '../api/client';
 import { EmptyState, ErrorState, PageSkeleton } from '../components/States';
+import { ConfirmModal } from '../components/ConfirmModal';
 import type { MyTicketDto } from '../types/api';
 
 export function MyTicketsPage() {
   const queryClient = useQueryClient();
   const [selectedQrTicket, setSelectedQrTicket] = useState<MyTicketDto | null>(null);
+  const [refundTarget, setRefundTarget] = useState<MyTicketDto | null>(null);
   const [refundFeedback, setRefundFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
   const { data = [], isLoading, isError, error, refetch } = useQuery({
@@ -29,6 +31,7 @@ export function MyTicketsPage() {
   const refundMutation = useMutation({
     mutationFn: (paymentId: string) => paymentsApi.refund(paymentId),
     onSuccess: () => {
+      setRefundTarget(null);
       setRefundFeedback({
         type: 'success',
         message: 'Bilet iadesi başarıyla tamamlandı. Koltuk tekrar satışa açıldı.',
@@ -39,6 +42,7 @@ export function MyTicketsPage() {
       queryClient.invalidateQueries({ queryKey: ['unread-notifications'] });
     },
     onError: (err) => {
+      setRefundTarget(null);
       setRefundFeedback({
         type: 'error',
         message: extractProblemMessage(err, 'İade işlemi gerçekleştirilemedi.'),
@@ -48,12 +52,13 @@ export function MyTicketsPage() {
 
   const handleRefund = (ticket: MyTicketDto) => {
     if (!ticket.paymentId) return;
-    const confirmed = window.confirm(
-      `"${ticket.eventTitle}" (Sıra ${ticket.rowNumber} - Koltuk ${ticket.seatNumber}) biletini iade etmek istediğinize emin misiniz? Aynı ödemeye bağlı tüm biletler iade edilir.`,
-    );
-    if (!confirmed) return;
+    setRefundTarget(ticket);
+  };
+
+  const confirmRefund = () => {
+    if (!refundTarget?.paymentId) return;
     setRefundFeedback(null);
-    refundMutation.mutate(ticket.paymentId);
+    refundMutation.mutate(refundTarget.paymentId);
   };
 
   if (isLoading) return <PageSkeleton />;
@@ -176,6 +181,21 @@ export function MyTicketsPage() {
           })}
         </div>
       )}
+
+      <ConfirmModal
+        open={Boolean(refundTarget)}
+        title="Bilet İadesini Onayla"
+        description={
+          refundTarget
+            ? `"${refundTarget.eventTitle}" (Sıra ${refundTarget.rowNumber} - Koltuk ${refundTarget.seatNumber}) biletini iade etmek istediğinize emin misiniz? Aynı ödemeye bağlı tüm biletler iade edilir ve koltuklar tekrar satışa açılır.`
+            : ''
+        }
+        confirmLabel="İade Et"
+        variant="danger"
+        loading={refundMutation.isPending}
+        onConfirm={confirmRefund}
+        onCancel={() => setRefundTarget(null)}
+      />
 
       {selectedQrTicket && (
         <div

@@ -19,10 +19,26 @@ import { translateRole } from '../utils/labels';
 
 export function Layout() {
   const navigate = useNavigate();
-  const { accessToken, refreshToken, email, role, clearAuth } = useAuthStore();
+  const { accessToken, refreshToken, email, firstName, lastName, user, role, setUser, clearAuth } = useAuthStore();
   const isAuthenticated = Boolean(accessToken);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+
+  const hasName = Boolean((firstName || user?.firstName || '').trim() || (lastName || user?.lastName || '').trim());
+
+  const profileQuery = useQuery({
+    queryKey: ['auth-me'],
+    queryFn: authApi.me,
+    enabled: isAuthenticated && !hasName,
+    retry: false,
+    staleTime: 5 * 60_000,
+  });
+
+  useEffect(() => {
+    if (profileQuery.data) {
+      setUser(profileQuery.data);
+    }
+  }, [profileQuery.data, setUser]);
 
   const unreadQuery = useQuery({
     queryKey: ['unread-notifications'],
@@ -61,6 +77,12 @@ export function Layout() {
     }`;
 
   const unreadCount = unreadQuery.data?.unreadCount ?? 0;
+  const fullName = [firstName || user?.firstName, lastName || user?.lastName]
+    .map((part) => part?.trim())
+    .filter(Boolean)
+    .join(' ');
+  const displayName = fullName || email || 'Kullanıcı';
+  const avatarInitial = (displayName[0] ?? 'K').toUpperCase();
 
   return (
     <div className="flex min-h-screen flex-col bg-[#F8F9FA] text-[#202124]">
@@ -125,10 +147,10 @@ export function Layout() {
                     className="flex items-center gap-2 rounded-full border border-[#DADCE0] bg-white py-1 pl-1.5 pr-2.5 text-left transition hover:bg-[#F8F9FA]"
                   >
                     <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#E8F0FE] text-xs font-semibold text-[#1A73E8]">
-                      {(email?.[0] ?? 'K').toUpperCase()}
+                      {avatarInitial}
                     </span>
-                    <span className="hidden max-w-[140px] truncate text-xs font-medium text-[#202124] sm:inline">
-                      {email}
+                    <span className="hidden max-w-[160px] truncate text-xs font-medium text-[#202124] sm:inline">
+                      {displayName}
                     </span>
                     <ChevronDown className="h-3.5 w-3.5 text-[#5F6368]" />
                   </button>
@@ -136,7 +158,8 @@ export function Layout() {
                   {menuOpen && (
                     <div className="absolute right-0 mt-1.5 w-56 overflow-hidden rounded-lg border border-[#DADCE0] bg-white py-1 shadow-sm">
                       <div className="border-b border-[#E8EAED] px-3.5 py-2">
-                        <p className="truncate text-xs font-medium text-[#202124]">{email}</p>
+                        <p className="truncate text-xs font-medium text-[#202124]">{displayName}</p>
+                        {fullName && email && <p className="truncate text-[11px] text-[#5F6368]">{email}</p>}
                         <p className="text-[11px] text-[#5F6368]">{translateRole(role)}</p>
                       </div>
 

@@ -112,6 +112,7 @@ public static class DbSeeder
                 }
             }
             await EnsureCompletedEventForReviewsAsync(context);
+            await EnsureCatalogShowcaseAsync(context, passwordHasher);
             await SyncCompletedPastEventsAsync(context);
 
             return;
@@ -249,6 +250,7 @@ public static class DbSeeder
         await context.SaveChangesAsync();
     
         await EnsureCompletedEventForReviewsAsync(context);
+        await EnsureCatalogShowcaseAsync(context, passwordHasher);
         await SyncCompletedPastEventsAsync(context);
     }
 
@@ -421,4 +423,275 @@ public static class DbSeeder
             await context.SaveChangesAsync();
         }
     }
+
+    private static async Task EnsureCatalogShowcaseAsync(AppDbContext context, IPasswordHasher passwordHasher)
+    {
+        var org1 = await EnsureOrganizerAsync(
+            context, passwordHasher, "organizer@ticketing.com", "Kültür Sanat", "Organizasyon", "Organizer123!");
+        var org2 = await EnsureOrganizerAsync(
+            context, passwordHasher, "organizer2@ticketing.com", "Sahne Sanatları", "Yapım", "Organizer123!");
+        var org3 = await EnsureOrganizerAsync(
+            context, passwordHasher, "organizer3@ticketing.com", "Deniz", "Kaya", "Organizer123!");
+        var org4 = await EnsureOrganizerAsync(
+            context, passwordHasher, "organizer4@ticketing.com", "Selin", "Arslan", "Organizer123!");
+
+        var zorluHall = await context.Halls
+            .Include(h => h.Venue)
+            .FirstOrDefaultAsync(h => h.Venue.Name == "Zorlu PSM")
+            ?? await context.Halls.FirstOrDefaultAsync();
+
+        var harbiyeHall = await EnsureVenueAndHallWithSeatsAsync(
+            context,
+            venueName: "Harbiye Cemil Topuzlu Açıkhava",
+            city: "İstanbul",
+            address: "Harbiye Mah. Taşkışla Cad. Şişli",
+            hallName: "Açıkhava Sahnesi",
+            rows: new[]
+            {
+                ("A", SeatCategory.Vip),
+                ("B", SeatCategory.Standard),
+                ("C", SeatCategory.Standard),
+                ("D", SeatCategory.Balcony)
+            },
+            seatsPerRow: 10);
+
+        var csoHall = await EnsureVenueAndHallWithSeatsAsync(
+            context,
+            venueName: "CSO Ada Ankara",
+            city: "Ankara",
+            address: "Talatpaşa Bulvarı No:38 Altındağ",
+            hallName: "Ana Salon",
+            rows: new[]
+            {
+                ("A", SeatCategory.Vip),
+                ("B", SeatCategory.Standard),
+                ("C", SeatCategory.Balcony)
+            },
+            seatsPerRow: 10);
+
+        var primaryHall = zorluHall ?? harbiyeHall;
+        var nowUtc = DateTime.UtcNow;
+
+        var showcaseSpecs = new[]
+        {
+            new ShowcaseEventSpec(
+                Title: "Mor ve Ötesi Senfonik",
+                Description: "Mor ve Ötesi'nin sevilen şarkılarının senfonik düzenlemelerle sahnelendiği özel konser gecesi.",
+                Category: "Konser",
+                DurationMinutes: 120,
+                MinimumAge: 13,
+                OrganizerId: org1.Id,
+                HallId: primaryHall.Id,
+                DaysAhead: 3,
+                StartHourUtc: 17,
+                BasePrice: 750.00m),
+            new ShowcaseEventSpec(
+                Title: "Cem Yılmaz — CMXXIV",
+                Description: "Cem Yılmaz'ın yeni tek kişilik stand-up gösterisi ile kahkaha dolu akşam.",
+                Category: "StandUp",
+                DurationMinutes: 130,
+                MinimumAge: 16,
+                OrganizerId: org3.Id,
+                HallId: primaryHall.Id,
+                DaysAhead: 5,
+                StartHourUtc: 18,
+                BasePrice: 900.00m),
+            new ShowcaseEventSpec(
+                Title: "Bir Delinin Hatıra Defteri",
+                Description: "Nikolay Gogol'un ölümsüz eserinden uyarlanan tek kişilik klasik tiyatro oyunu.",
+                Category: "Tiyatro",
+                DurationMinutes: 90,
+                MinimumAge: 13,
+                OrganizerId: org2.Id,
+                HallId: csoHall.Id,
+                DaysAhead: 8,
+                StartHourUtc: 17,
+                BasePrice: 420.00m),
+            new ShowcaseEventSpec(
+                Title: "Fazıl Say Piyano Resitali",
+                Description: "Dünyaca ünlü piyanist Fazıl Say'dan seçkin klasik ve çağdaş eserler resitali.",
+                Category: "Konser",
+                DurationMinutes: 100,
+                MinimumAge: 7,
+                OrganizerId: org4.Id,
+                HallId: csoHall.Id,
+                DaysAhead: 18,
+                StartHourUtc: 17,
+                BasePrice: 650.00m),
+            new ShowcaseEventSpec(
+                Title: "Duman Açıkhava Konseri",
+                Description: "Yıldızların altında yüksek enerjili Duman açıkhava konseri.",
+                Category: "Konser",
+                DurationMinutes: 135,
+                MinimumAge: 16,
+                OrganizerId: org3.Id,
+                HallId: harbiyeHall.Id,
+                DaysAhead: 26,
+                StartHourUtc: 18,
+                BasePrice: 600.00m),
+            new ShowcaseEventSpec(
+                Title: "Kürk Mantolu Madonna",
+                Description: "Sabahattin Ali'nin unutulmaz romanından sahneye uyarlanan tiyatro gösterisi.",
+                Category: "Tiyatro",
+                DurationMinutes: 110,
+                MinimumAge: 13,
+                OrganizerId: org2.Id,
+                HallId: primaryHall.Id,
+                DaysAhead: 38,
+                StartHourUtc: 17,
+                BasePrice: 480.00m),
+            new ShowcaseEventSpec(
+                Title: "İstanbul Caz Akşamları",
+                Description: "Yerli ve uluslararası caz sanatçılarını buluşturan çok sahneli şehir festivali.",
+                Category: "Festival",
+                DurationMinutes: 180,
+                MinimumAge: 18,
+                OrganizerId: org4.Id,
+                HallId: harbiyeHall.Id,
+                DaysAhead: 52,
+                StartHourUtc: 16,
+                BasePrice: 550.00m)
+        };
+
+        var existingTitles = await context.Events
+            .AsNoTracking()
+            .Select(e => e.Title)
+            .ToListAsync();
+        var existingSet = new HashSet<string>(existingTitles, StringComparer.OrdinalIgnoreCase);
+
+        var addedAny = false;
+        foreach (var spec in showcaseSpecs)
+        {
+            if (existingSet.Contains(spec.Title))
+                continue;
+
+            var startDate = nowUtc.Date.AddDays(spec.DaysAhead).AddHours(spec.StartHourUtc);
+            var ev = new Event
+            {
+                Title = spec.Title,
+                Description = spec.Description,
+                Category = spec.Category,
+                DurationMinutes = spec.DurationMinutes,
+                MinimumAge = spec.MinimumAge,
+                Status = EventStatus.Published,
+                OrganizerId = spec.OrganizerId
+            };
+
+            var session = new EventSession
+            {
+                Event = ev,
+                HallId = spec.HallId,
+                StartTime = startDate,
+                EndTime = startDate.AddMinutes(spec.DurationMinutes),
+                BasePrice = spec.BasePrice,
+                Status = SessionStatus.Published
+            };
+
+            context.Events.Add(ev);
+            context.EventSessions.Add(session);
+            addedAny = true;
+        }
+
+        if (addedAny)
+        {
+            await context.SaveChangesAsync();
+        }
+    }
+
+    private static async Task<User> EnsureOrganizerAsync(
+        AppDbContext context,
+        IPasswordHasher passwordHasher,
+        string email,
+        string firstName,
+        string lastName,
+        string password)
+    {
+        var existing = await context.Users.FirstOrDefaultAsync(u => u.Email == email);
+        if (existing is not null)
+            return existing;
+
+        var organizer = new User
+        {
+            Email = email,
+            PasswordHash = passwordHasher.Hash(password),
+            FirstName = firstName,
+            LastName = lastName,
+            Role = UserRole.Organizer
+        };
+        context.Users.Add(organizer);
+        await context.SaveChangesAsync();
+        return organizer;
+    }
+
+    private static async Task<Hall> EnsureVenueAndHallWithSeatsAsync(
+        AppDbContext context,
+        string venueName,
+        string city,
+        string address,
+        string hallName,
+        (string Row, SeatCategory Category)[] rows,
+        int seatsPerRow)
+    {
+        var venue = await context.Venues.FirstOrDefaultAsync(v => v.Name == venueName);
+        if (venue is null)
+        {
+            venue = new Venue
+            {
+                Name = venueName,
+                City = city,
+                Address = address
+            };
+            context.Venues.Add(venue);
+            await context.SaveChangesAsync();
+        }
+
+        var hall = await context.Halls.FirstOrDefaultAsync(h => h.VenueId == venue.Id && h.Name == hallName);
+        if (hall is null)
+        {
+            hall = new Hall
+            {
+                VenueId = venue.Id,
+                Name = hallName,
+                TotalCapacity = rows.Length * seatsPerRow
+            };
+            context.Halls.Add(hall);
+            await context.SaveChangesAsync();
+        }
+
+        var hasSeats = await context.Seats.AnyAsync(s => s.HallId == hall.Id);
+        if (!hasSeats)
+        {
+            var seats = new List<Seat>(rows.Length * seatsPerRow);
+            foreach (var (row, category) in rows)
+            {
+                for (int num = 1; num <= seatsPerRow; num++)
+                {
+                    seats.Add(new Seat
+                    {
+                        HallId = hall.Id,
+                        RowNumber = row,
+                        SeatNumber = num,
+                        Category = category,
+                        IsActive = true
+                    });
+                }
+            }
+            context.Seats.AddRange(seats);
+            await context.SaveChangesAsync();
+        }
+
+        return hall;
+    }
+
+    private sealed record ShowcaseEventSpec(
+        string Title,
+        string Description,
+        string Category,
+        int DurationMinutes,
+        int MinimumAge,
+        Guid OrganizerId,
+        Guid HallId,
+        int DaysAhead,
+        int StartHourUtc,
+        decimal BasePrice);
 }

@@ -17,6 +17,18 @@ import { EmptyState, ErrorState, PageSkeleton } from '../components/States';
 import { extractProblemMessage } from '../api/client';
 import type { EventSummaryDto } from '../types/api';
 
+function isEventCompleted(event: EventSummaryDto, nowMs: number): boolean {
+  if (event.status === 'Cancelled') return false;
+  if (event.status === 'Completed') return true;
+  const startMs = event.nextSessionDate ? new Date(event.nextSessionDate).getTime() : null;
+  const endMs = event.nextSessionEndDate
+    ? new Date(event.nextSessionEndDate).getTime()
+    : startMs !== null
+      ? startMs + Math.max(0, event.durationMinutes) * 60_000
+      : null;
+  return endMs !== null && endMs <= nowMs;
+}
+
 function EventCard({ event, featured = false }: { event: EventSummaryDto; featured?: boolean }) {
   const [posterFailed, setPosterFailed] = useState(false);
 
@@ -29,9 +41,7 @@ function EventCard({ event, featured = false }: { event: EventSummaryDto; featur
       : null;
 
   const isCancelled = event.status === 'Cancelled';
-  const isCompleted =
-    !isCancelled &&
-    (event.status === 'Completed' || (endMs !== null && endMs <= nowMs));
+  const isCompleted = isEventCompleted(event, nowMs);
   const isOngoing =
     !isCancelled &&
     !isCompleted &&
@@ -292,6 +302,17 @@ export default function EventsPage() {
       Boolean(ev.nextSessionDate) &&
       new Date(ev.nextSessionDate!).getTime() > Date.now(),
   );
+
+  const rawEvents = eventsQuery.data?.items ?? [];
+  const displayedEvents =
+    sortOption === 'createdAt:desc'
+      ? [...rawEvents].sort((a, b) => {
+          const nowMs = Date.now();
+          const aCompleted = isEventCompleted(a, nowMs) ? 1 : 0;
+          const bCompleted = isEventCompleted(b, nowMs) ? 1 : 0;
+          return aCompleted - bCompleted;
+        })
+      : rawEvents;
 
   const hasActiveFilter = Boolean(
     search.trim() ||
@@ -642,7 +663,7 @@ export default function EventsPage() {
         ) : (
           <>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {eventsQuery.data.items.map((event) => (
+              {displayedEvents.map((event) => (
                 <EventCard key={event.id} event={event} />
               ))}
             </div>

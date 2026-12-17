@@ -1,4 +1,4 @@
-﻿using FluentValidation;
+using FluentValidation;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Ticketing.Application.Abstractions;
@@ -80,6 +80,8 @@ public sealed class RefreshTokenCommandHandler : IRequestHandler<RefreshTokenCom
             newRefreshToken.Token,
             newRefreshToken.ExpiresAt,
             existingToken.User.Email,
-            existingToken.User.Role.ToString()));
+            existingToken.User.Role.ToString(),
+            existingToken.User.FirstName,
+            existingToken.User.LastName));
     }
 }

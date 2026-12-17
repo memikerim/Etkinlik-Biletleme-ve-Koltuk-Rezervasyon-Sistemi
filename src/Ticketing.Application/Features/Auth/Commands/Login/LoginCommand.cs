@@ -1,4 +1,4 @@
-﻿using FluentValidation;
+using FluentValidation;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Ticketing.Application.Abstractions;
@@ -61,6 +61,8 @@ public sealed class LoginCommandHandler : IRequestHandler<LoginCommand, Result<A
             refreshToken.Token,
             refreshToken.ExpiresAt,
             user.Email,
-            user.Role.ToString()));
+            user.Role.ToString(),
+            user.FirstName,
+            user.LastName));
     }
 }

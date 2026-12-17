@@ -27,6 +27,7 @@ import {
 import { eventsApi, reportsApi, venuesApi } from '../api/endpoints';
 import { extractProblemMessage } from '../api/client';
 import { ErrorState, PageSkeleton } from '../components/States';
+import { ConfirmModal } from '../components/ConfirmModal';
 import { translateStatus } from '../utils/labels';
 import { useAuthStore } from '../store/authStore';
 
@@ -58,6 +59,7 @@ export default function OrganizerDashboardPage() {
   const user = useAuthStore((s) => s.user);
   const role = useAuthStore((s) => s.role);
   const isAdmin = role === 'Admin';
+  const [deleteTarget, setDeleteTarget] = useState<{ id: string; title: string } | null>(null);
   const organizerId = user?.id ?? extractUserIdFromToken(accessToken);
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [lastExportFile, setLastExportFile] = useState<string | null>(null);
@@ -776,11 +778,7 @@ export default function OrganizerDashboardPage() {
                         type="button"
                         title="Etkinliği Sil"
                         disabled={deleteEventMutation.isPending}
-                        onClick={() => {
-                          if (window.confirm(`"${ev.title}" etkinliğini silmek istediğinize emin misiniz?`)) {
-                            deleteEventMutation.mutate(ev.id);
-                          }
-                        }}
+                        onClick={() => setDeleteTarget({ id: ev.id, title: ev.title })}
                         className="rounded-md p-1 text-[#5F6368] hover:bg-[#FCE8E6] hover:text-[#C5221F]"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
@@ -800,6 +798,26 @@ export default function OrganizerDashboardPage() {
           </table>
         </div>
       </div>
+
+      <ConfirmModal
+        open={Boolean(deleteTarget)}
+        title="Etkinliği Sil"
+        description={
+          deleteTarget
+            ? `"${deleteTarget.title}" etkinliğini silmek istediğinize emin misiniz? Bu işlem geri alınamaz.`
+            : ''
+        }
+        confirmLabel="Sil"
+        variant="danger"
+        loading={deleteEventMutation.isPending}
+        onConfirm={() => {
+          if (!deleteTarget) return;
+          deleteEventMutation.mutate(deleteTarget.id, {
+            onSettled: () => setDeleteTarget(null),
+          });
+        }}
+        onCancel={() => setDeleteTarget(null)}
+      />
     </div>
   );
 }
