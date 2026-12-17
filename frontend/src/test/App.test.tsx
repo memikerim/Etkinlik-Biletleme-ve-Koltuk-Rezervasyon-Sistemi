@@ -283,7 +283,11 @@ describe('Frontend temel bileşen ve akış testleri', () => {
       hasNextPage: false,
     });
 
+    const user = userEvent.setup();
     renderWithProviders(<EventsPage />);
+
+    await user.click(screen.getByRole('button', { name: /Filtreler/i }));
+    await user.selectOptions(screen.getByLabelText('Satış durumu filtresi'), 'Completed');
 
     expect(await screen.findByText('Geçmiş Senfoni Gecesi')).toBeInTheDocument();
     expect(screen.getByText('Tamamlandı')).toBeInTheDocument();
@@ -518,45 +522,77 @@ describe('Frontend temel bileşen ve akış testleri', () => {
     expect(screen.getByText('organizer3@ticketing.com')).toBeInTheDocument();
   });
 
-  it('EventsPage varsayılan sıralamada aktif etkinlikleri tamamlananların önünde gösterir', async () => {
+  it('EventsPage varsayılan görünümde tamamlanan etkinlikleri gizler, Tamamlanan filtresinde listeler', async () => {
     vi.spyOn(eventsApi, 'getCategories').mockResolvedValue(['Konser']);
     vi.spyOn(eventsApi, 'getCities').mockResolvedValue(['İstanbul']);
     vi.spyOn(eventsApi, 'getPopular').mockResolvedValue([]);
-    vi.spyOn(eventsApi, 'list').mockResolvedValue({
-      items: [
-        {
-          id: 'ev-past',
-          title: 'Geçmiş Caz Konseri',
-          category: 'Konser',
-          durationMinutes: 90,
-          minimumAge: 0,
-          status: 'Completed',
-          sessionCount: 1,
-          nextSessionDate: new Date(Date.now() - 86_400_000).toISOString(),
-        },
-        {
-          id: 'ev-future',
-          title: 'Mor ve Ötesi Senfonik',
-          category: 'Konser',
-          durationMinutes: 120,
-          minimumAge: 0,
-          status: 'Published',
-          sessionCount: 1,
-          nextSessionDate: new Date(Date.now() + 3 * 86_400_000).toISOString(),
-        },
-      ],
-      pageNumber: 1,
-      pageSize: 9,
-      totalCount: 2,
-      totalPages: 1,
-      hasPreviousPage: false,
-      hasNextPage: false,
+    const listSpy = vi.spyOn(eventsApi, 'list').mockImplementation(async (params) => {
+      if (params?.status === 'Completed') {
+        return {
+          items: [
+            {
+              id: 'ev-past',
+              title: 'Geçmiş Caz Konseri',
+              category: 'Konser',
+              durationMinutes: 90,
+              minimumAge: 0,
+              status: 'Completed',
+              sessionCount: 1,
+              nextSessionDate: new Date(Date.now() - 86_400_000).toISOString(),
+            },
+          ],
+          pageNumber: 1,
+          pageSize: 9,
+          totalCount: 1,
+          totalPages: 1,
+          hasPreviousPage: false,
+          hasNextPage: false,
+        };
+      }
+      return {
+        items: [
+          {
+            id: 'ev-past',
+            title: 'Geçmiş Caz Konseri',
+            category: 'Konser',
+            durationMinutes: 90,
+            minimumAge: 0,
+            status: 'Completed',
+            sessionCount: 1,
+            nextSessionDate: new Date(Date.now() - 86_400_000).toISOString(),
+          },
+          {
+            id: 'ev-future',
+            title: 'Mor ve Ötesi Senfonik',
+            category: 'Konser',
+            durationMinutes: 120,
+            minimumAge: 0,
+            status: 'Published',
+            sessionCount: 1,
+            nextSessionDate: new Date(Date.now() + 3 * 86_400_000).toISOString(),
+          },
+        ],
+        pageNumber: 1,
+        pageSize: 9,
+        totalCount: 2,
+        totalPages: 1,
+        hasPreviousPage: false,
+        hasNextPage: false,
+      };
     });
 
+    const user = userEvent.setup();
     renderWithProviders(<EventsPage />);
 
-    const headings = await screen.findAllByRole('heading', { level: 3 });
-    const titles = headings.map((h) => h.textContent);
-    expect(titles.indexOf('Mor ve Ötesi Senfonik')).toBeLessThan(titles.indexOf('Geçmiş Caz Konseri'));
+    expect(await screen.findByText('Mor ve Ötesi Senfonik')).toBeInTheDocument();
+    expect(screen.queryByText('Geçmiş Caz Konseri')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Filtreler/i }));
+    await user.selectOptions(screen.getByLabelText('Satış durumu filtresi'), 'Completed');
+
+    await waitFor(() => {
+      expect(listSpy).toHaveBeenLastCalledWith(expect.objectContaining({ status: 'Completed' }));
+    });
+    expect(await screen.findByText('Geçmiş Caz Konseri')).toBeInTheDocument();
   });
 });

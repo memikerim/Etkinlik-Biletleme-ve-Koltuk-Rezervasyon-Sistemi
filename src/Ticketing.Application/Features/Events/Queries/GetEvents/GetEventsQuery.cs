@@ -135,8 +135,8 @@ public sealed class GetEventsQueryHandler
         if (string.IsNullOrWhiteSpace(request.Status))
         {
             query = query.Where(e =>
-                e.Status == EventStatus.Published ||
-                e.Status == EventStatus.Completed);
+                e.Status == EventStatus.Published &&
+                (!e.EventSessions.Any() || e.EventSessions.Any(s => s.EndTime > nowUtc)));
         }
         else if (!request.Status.Trim().Equals("All", StringComparison.OrdinalIgnoreCase) &&
                  Enum.TryParse<EventStatus>(request.Status.Trim(), ignoreCase: true, out var parsedStatus))

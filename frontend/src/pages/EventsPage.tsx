@@ -299,20 +299,25 @@ export default function EventsPage() {
     (ev) =>
       ev.status !== 'Completed' &&
       ev.status !== 'Cancelled' &&
+      !isEventCompleted(ev, Date.now()) &&
       Boolean(ev.nextSessionDate) &&
       new Date(ev.nextSessionDate!).getTime() > Date.now(),
   );
 
   const rawEvents = eventsQuery.data?.items ?? [];
+  const nowMsForList = Date.now();
+  const filteredEvents =
+    !statusFilter || statusFilter === 'Published'
+      ? rawEvents.filter((ev) => ev.status !== 'Cancelled' && !isEventCompleted(ev, nowMsForList))
+      : rawEvents;
   const displayedEvents =
     sortOption === 'createdAt:desc'
-      ? [...rawEvents].sort((a, b) => {
-          const nowMs = Date.now();
-          const aCompleted = isEventCompleted(a, nowMs) ? 1 : 0;
-          const bCompleted = isEventCompleted(b, nowMs) ? 1 : 0;
+      ? [...filteredEvents].sort((a, b) => {
+          const aCompleted = isEventCompleted(a, nowMsForList) ? 1 : 0;
+          const bCompleted = isEventCompleted(b, nowMsForList) ? 1 : 0;
           return aCompleted - bCompleted;
         })
-      : rawEvents;
+      : filteredEvents;
 
   const hasActiveFilter = Boolean(
     search.trim() ||
@@ -559,7 +564,7 @@ export default function EventsPage() {
                   }}
                   className="w-full rounded-md border border-[#DADCE0] bg-white px-2 py-1.5 text-xs text-[#202124] outline-none focus:border-[#1A73E8]"
                 >
-                  <option value="">Tümü</option>
+                  <option value="">Aktif (Varsayılan)</option>
                   <option value="Published">Yayında</option>
                   <option value="Completed">Tamamlanan</option>
                   <option value="Cancelled">İptal</option>
@@ -655,7 +660,7 @@ export default function EventsPage() {
             message={extractProblemMessage(eventsQuery.error)}
             onRetry={() => eventsQuery.refetch()}
           />
-        ) : !eventsQuery.data || eventsQuery.data.items.length === 0 ? (
+        ) : !eventsQuery.data || displayedEvents.length === 0 ? (
           <EmptyState
             title="Etkinlik bulunamadı"
             description="Arama kriterlerinizi değiştirerek tekrar deneyebilirsiniz."
