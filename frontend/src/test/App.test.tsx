@@ -10,6 +10,7 @@ import SeatSelectionPage from '../pages/SeatSelectionPage';
 import { ProtectedRoute } from '../components/ProtectedRoute';
 import { Layout } from '../components/Layout';
 import { ConfirmModal } from '../components/ConfirmModal';
+import { AgeRatingBadge } from '../components/AgeRatingBadge';
 import { UnauthorizedPage } from '../pages/StatusPages';
 import { ErrorState } from '../components/States';
 import { useAuthStore } from '../store/authStore';
@@ -664,5 +665,24 @@ describe('Frontend temel bileşen ve akış testleri', () => {
     await waitFor(() => {
       expect(cancelSpy).toHaveBeenCalledWith('res-cancel-1');
     });
+  });
+
+  it('AgeRatingBadge yaş sınırına göre dairesel akıllı işaret rozeti ve tooltip gösterir', () => {
+    render(
+      <div>
+        <AgeRatingBadge minimumAge={0} />
+        <AgeRatingBadge minimumAge={7} />
+        <AgeRatingBadge minimumAge={13} />
+        <AgeRatingBadge minimumAge={16} />
+        <AgeRatingBadge minimumAge={18} size="md" showLabel />
+      </div>,
+    );
+
+    expect(screen.getByRole('img', { name: 'Genel İzleyici (Tüm yaşlar)' })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: '7 yaş ve üzeri' })).toHaveTextContent('7+');
+    expect(screen.getByRole('img', { name: '13 yaş ve üzeri' })).toHaveTextContent('13+');
+    expect(screen.getByRole('img', { name: '16 yaş ve üzeri' })).toHaveTextContent('16+');
+    expect(screen.getByRole('img', { name: '18 yaş ve üzeri' })).toHaveTextContent('18+');
+    expect(screen.getByText('18 yaş ve üzeri')).toBeInTheDocument();
   });
 });

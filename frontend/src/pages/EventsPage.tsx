@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { eventsApi, venuesApi } from '../api/endpoints';
 import { EmptyState, ErrorState, PageSkeleton } from '../components/States';
+import { AgeRatingBadge } from '../components/AgeRatingBadge';
 import { extractProblemMessage } from '../api/client';
 import type { EventSummaryDto } from '../types/api';
 
@@ -93,13 +94,20 @@ function EventCard({
     </span>
   ) : null;
 
-  const metaParts = [event.city, event.category].filter(Boolean);
+  const formattedFullDate = event.nextSessionDate
+    ? new Date(event.nextSessionDate).toLocaleString('tr-TR', {
+        day: 'numeric',
+        month: 'long',
+        hour: '2-digit',
+        minute: '2-digit',
+      })
+    : null;
 
   if (variant === 'compact') {
     return (
       <Link
         to={`/events/${event.id}`}
-        className="group flex flex-1 flex-col justify-between gap-3 rounded-lg border border-[#DADCE0] bg-white p-3.5 transition hover:border-[#1A73E8] hover:shadow-xs"
+        className="group flex flex-col justify-between gap-3 rounded-lg border border-[#DADCE0] bg-white p-3.5 transition hover:border-[#1A73E8] hover:shadow-xs"
       >
         <div className="flex items-start gap-3">
           {calendarParts && (
@@ -112,19 +120,25 @@ function EventCard({
           )}
 
           <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-1.5">
-              {statusBadge}
-              {event.minimumAge > 0 && (
-                <span className="rounded bg-[#F8F9FA] px-1.5 py-0.5 text-[11px] font-medium text-[#5F6368] ring-1 ring-[#DADCE0]">
-                  +{event.minimumAge}
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="rounded bg-[#F8F9FA] px-2 py-0.5 text-[11px] font-medium text-[#202124] ring-1 ring-[#DADCE0]">
+                  {event.category}
                 </span>
-              )}
+                {statusBadge}
+              </div>
+              <AgeRatingBadge minimumAge={event.minimumAge} size="sm" />
             </div>
-            <h3 className="mt-0.5 line-clamp-2 text-sm font-semibold text-[#202124] group-hover:text-[#1A73E8]">
+            <h3 className="mt-1 line-clamp-2 text-sm font-semibold text-[#202124] group-hover:text-[#1A73E8]">
               {event.title}
             </h3>
-            <p className="mt-0.5 truncate text-xs text-[#5F6368]">{metaParts.join(' · ')}</p>
-            <div className="mt-1.5 flex flex-wrap items-center gap-2.5 text-[11px] text-[#5F6368]">
+            <div className="mt-1 flex flex-wrap items-center gap-2.5 text-[11px] text-[#5F6368]">
+              {event.city && (
+                <span className="inline-flex items-center gap-1">
+                  <MapPin className="h-3 w-3" />
+                  {event.city}
+                </span>
+              )}
               {event.sessionCount > 1 && (
                 <span className="inline-flex items-center gap-1">
                   <Calendar className="h-3 w-3" />
@@ -156,9 +170,9 @@ function EventCard({
           ) : isCancelled ? (
             <span className="text-xs font-medium text-[#C5221F]">Satış kapalı</span>
           ) : formattedMinPrice ? (
-            <span className="text-sm font-semibold text-[#202124]">
-              {formattedMinPrice}
-              <span className="text-xs font-normal text-[#5F6368]">&apos;den başlayan</span>
+            <span className="text-xs text-[#5F6368]">
+              Başlangıç fiyatı{' '}
+              <strong className="text-sm font-semibold text-[#202124]">{formattedMinPrice}</strong>
             </span>
           ) : (
             <span className="text-xs font-medium text-[#137333]">Koltuk seçimi açık</span>
@@ -184,7 +198,9 @@ function EventCard({
   return (
     <Link
       to={`/events/${event.id}`}
-      className="group flex h-full flex-col overflow-hidden rounded-lg border border-[#DADCE0] bg-white transition hover:border-[#1A73E8] hover:shadow-xs"
+      className={`group flex flex-col overflow-hidden rounded-lg border border-[#DADCE0] bg-white transition hover:border-[#1A73E8] hover:shadow-xs ${
+        isShowcase ? '' : 'h-full'
+      }`}
     >
       {hasPoster ? (
         <div
@@ -206,64 +222,84 @@ function EventCard({
             {statusBadge}
           </div>
 
-          {event.minimumAge > 0 && (
-            <span className="absolute right-3 top-2.5 rounded bg-white/95 px-2 py-0.5 text-[11px] font-medium text-[#5F6368] ring-1 ring-[#DADCE0]">
-              +{event.minimumAge}
-            </span>
-          )}
+          <div className="absolute right-3 top-2.5">
+            <AgeRatingBadge minimumAge={event.minimumAge} size="sm" />
+          </div>
         </div>
       ) : (
-        <div className="flex h-10 items-center justify-between gap-2 border-b border-[#E8EAED] bg-[#F8F9FA] px-4">
+        <div className="flex h-11 items-center justify-between gap-2 border-b border-[#E8EAED] bg-[#F8F9FA] px-4">
           <div className="flex items-center gap-1.5">
             <span className="rounded bg-white px-2 py-0.5 text-[11px] font-medium text-[#202124] ring-1 ring-[#DADCE0]">
               {event.category}
             </span>
             {statusBadge}
           </div>
-          {event.minimumAge > 0 && (
-            <span className="rounded bg-white px-2 py-0.5 text-[11px] font-medium text-[#5F6368] ring-1 ring-[#DADCE0]">
-              +{event.minimumAge}
-            </span>
-          )}
+          <AgeRatingBadge minimumAge={event.minimumAge} size="sm" />
         </div>
       )}
 
-      <div className={`flex flex-1 flex-col justify-between ${isShowcase ? 'p-4 sm:p-5' : 'p-4'}`}>
-        <div className="flex items-start gap-3">
-          {calendarParts && (
-            <div
-              className={`flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-lg border ${calendarBoxClass}`}
-            >
-              <span className="text-base font-bold leading-none">{calendarParts.day}</span>
-              <span className="mt-0.5 text-[10px] font-semibold tracking-wider">{calendarParts.month}</span>
-            </div>
-          )}
+      <div className={`flex flex-1 flex-col justify-between ${isShowcase ? 'gap-4 p-4 sm:p-5' : 'p-4'}`}>
+        <div className="space-y-3">
+          <div className="flex items-start gap-3">
+            {calendarParts && (
+              <div
+                className={`flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-lg border ${calendarBoxClass}`}
+              >
+                <span className="text-base font-bold leading-none">{calendarParts.day}</span>
+                <span className="mt-0.5 text-[10px] font-semibold tracking-wider">{calendarParts.month}</span>
+              </div>
+            )}
 
-          <div className="min-w-0 flex-1">
-            <h3
-              className={`line-clamp-2 font-semibold text-[#202124] group-hover:text-[#1A73E8] ${
-                isShowcase ? 'text-lg' : 'text-base'
-              }`}
-            >
-              {event.title}
-            </h3>
-            <p className="mt-1 truncate text-xs text-[#5F6368]">{metaParts.join(' · ')}</p>
-            <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-[#5F6368]">
-              {event.sessionCount > 1 && (
-                <span className="inline-flex items-center gap-1">
-                  <Calendar className="h-3.5 w-3.5" />
-                  {event.sessionCount} seans
-                </span>
+            <div className="min-w-0 flex-1">
+              <h3
+                className={`line-clamp-2 font-semibold text-[#202124] group-hover:text-[#1A73E8] ${
+                  isShowcase ? 'text-lg' : 'text-base'
+                }`}
+              >
+                {event.title}
+              </h3>
+              {event.city && (
+                <p className="mt-1 inline-flex items-center gap-1 truncate text-xs text-[#5F6368]">
+                  <MapPin className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">{event.city}</span>
+                </p>
               )}
-              <span className="inline-flex items-center gap-1">
-                <Clock className="h-3.5 w-3.5" />
-                {event.durationMinutes} dk
-              </span>
+              <div className="mt-1.5 flex flex-wrap items-center gap-3 text-xs text-[#5F6368]">
+                {event.sessionCount > 1 && (
+                  <span className="inline-flex items-center gap-1">
+                    <Calendar className="h-3.5 w-3.5" />
+                    {event.sessionCount} seans
+                  </span>
+                )}
+                <span className="inline-flex items-center gap-1">
+                  <Clock className="h-3.5 w-3.5" />
+                  {event.durationMinutes} dk
+                </span>
+              </div>
             </div>
           </div>
+
+          {isShowcase && formattedFullDate && (
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-md border border-[#E8EAED] bg-[#F8F9FA] px-3 py-2 text-xs text-[#5F6368]">
+              <span className="inline-flex items-center gap-1.5 font-medium text-[#202124]">
+                <Calendar className="h-3.5 w-3.5 text-[#1A73E8]" />
+                {formattedFullDate}
+              </span>
+              {event.city && (
+                <span className="inline-flex items-center gap-1">
+                  <MapPin className="h-3.5 w-3.5 text-[#5F6368]" />
+                  {event.city}
+                </span>
+              )}
+            </div>
+          )}
         </div>
 
-        <div className="mt-4 flex items-center justify-between gap-2 border-t border-[#E8EAED] pt-3">
+        <div
+          className={`flex items-center justify-between gap-2 border-t border-[#E8EAED] pt-3 ${
+            isShowcase ? '' : 'mt-3.5'
+          }`}
+        >
           {isCompleted ? (
             <span className="text-xs font-medium text-[#5F6368]">Etkinlik tamamlandı</span>
           ) : isOngoing ? (
@@ -271,9 +307,9 @@ function EventCard({
           ) : isCancelled ? (
             <span className="text-xs font-medium text-[#C5221F]">Satış kapalı</span>
           ) : formattedMinPrice ? (
-            <span className="text-sm font-semibold text-[#202124]">
-              {formattedMinPrice}
-              <span className="text-xs font-normal text-[#5F6368]">&apos;den başlayan</span>
+            <span className="text-xs text-[#5F6368]">
+              Başlangıç fiyatı{' '}
+              <strong className="text-sm font-semibold text-[#202124]">{formattedMinPrice}</strong>
             </span>
           ) : (
             <span className="text-xs font-medium text-[#137333]">Koltuk seçimi açık</span>
@@ -726,7 +762,7 @@ export default function EventsPage() {
               <EventCard event={upcomingPopularEvents[0]} variant="showcase" />
             </div>
           ) : (
-            <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+            <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12">
               <div className="lg:col-span-7">
                 <EventCard event={upcomingPopularEvents[0]} variant="showcase" />
               </div>

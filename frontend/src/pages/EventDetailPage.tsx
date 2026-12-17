@@ -6,6 +6,7 @@ import { Calendar, Clock, Heart, MapPin, Star } from 'lucide-react';
 import { eventsApi, favoritesApi, reviewsApi, ticketsApi } from '../api/endpoints';
 import { extractProblemMessage } from '../api/client';
 import { EmptyState, ErrorState, PageSkeleton } from '../components/States';
+import { AgeRatingBadge } from '../components/AgeRatingBadge';
 import { useAuthStore } from '../store/authStore';
 
 function StarRatingDisplay({
@@ -167,7 +168,7 @@ export default function EventDetailPage() {
                 <Clock className="h-3.5 w-3.5" />
                 {event.durationMinutes} dakika
               </span>
-              <span>{event.minimumAge > 0 ? `${event.minimumAge}+ Yaş Sınırı` : 'Tüm Yaşlar'}</span>
+              <AgeRatingBadge minimumAge={event.minimumAge} size="md" showLabel />
               {reviewsData && reviewsData.totalReviews > 0 && (
                 <span className="inline-flex items-center gap-1.5">
                   <StarRatingDisplay rating={reviewsData.averageRating} size="sm" />
