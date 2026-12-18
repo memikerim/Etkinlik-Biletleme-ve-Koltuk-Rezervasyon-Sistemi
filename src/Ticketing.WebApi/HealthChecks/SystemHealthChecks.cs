@@ -1,18 +1,18 @@
-﻿using Hangfire;
+using Hangfire;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
-using Npgsql;
 using StackExchange.Redis;
+using Ticketing.Persistence.Context;
 
 namespace Ticketing.WebApi.HealthChecks;
 
 public sealed class DatabaseHealthCheck : IHealthCheck
 {
-    private readonly string _connectionString;
+    private readonly AppDbContext _dbContext;
 
-    public DatabaseHealthCheck(IConfiguration configuration)
+    public DatabaseHealthCheck(AppDbContext dbContext)
     {
-        _connectionString = configuration.GetConnectionString("DefaultConnection")
-            ?? throw new InvalidOperationException("DefaultConnection bulunamadı.");
+        _dbContext = dbContext;
     }
 
     public async Task<HealthCheckResult> CheckHealthAsync(
@@ -21,10 +21,11 @@ public sealed class DatabaseHealthCheck : IHealthCheck
     {
         try
         {
-            await using var conn = new NpgsqlConnection(_connectionString);
-            await conn.OpenAsync(cancellationToken);
-            await using var cmd = new NpgsqlCommand("SELECT 1", conn);
-            await cmd.ExecuteScalarAsync(cancellationToken);
+            var canConnect = await _dbContext.Database.CanConnectAsync(cancellationToken);
+            if (!canConnect)
+                return HealthCheckResult.Unhealthy("PostgreSQL bağlantısı kurulamadı.");
+
+            await _dbContext.Database.ExecuteSqlRawAsync("SELECT 1", cancellationToken);
             return HealthCheckResult.Healthy("PostgreSQL bağlantısı sağlıklı.");
         }
         catch (Exception ex)
